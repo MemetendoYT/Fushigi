@@ -133,7 +133,6 @@ namespace Fushigi.course
                 // filePath is a key not an actual path so we cannot use Path.Combine
                 resource_table.SetResource($"Stage/AreaParam/{areaName}.game__stage__AreaParam.bgyml", decomp_size);
             }
-          
         }
 
  

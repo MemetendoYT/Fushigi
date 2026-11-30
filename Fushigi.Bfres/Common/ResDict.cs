@@ -13,25 +13,26 @@ namespace Fushigi.Bfres.Common
     {
         public ResDict() { }
 
+        private string[] keyList;
+
+        public string GetKey(int index)
+        {
+            if (index < 0 || index >= Count)
+                return null;
+
+            if (keyList == null || keyList.Length != Count)
+                keyList = Keys.ToArray();
+
+            return keyList[index];
+        }
+
         public T this[int index]
         {
             get
             {
-                for (int i = 0; i < this.Count; i++)
-                {
-                    if (i ==  index)
-                        return this[GetKey(i)];
-                }
-                return new T();
+                string key = GetKey(index);
+                return key == null ? new T() : this[key];
             }
-        }
-
-        public string GetKey(int index)
-        {
-            if (index >= 0 && index < Keys.Count)
-                return Keys.ElementAt(index);
-
-            return null;
         }
 
         public void Read(BinaryReader reader)

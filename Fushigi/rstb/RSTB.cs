@@ -1,228 +1,419 @@
-﻿using Fushigi.actor_pack.components;
-using Fushigi.Logger;
-using Fushigi.util;
-using System.Runtime.InteropServices;
+﻿using Fushigi.util;
 using System.Text;
+using ZstdSharp;
 
+// Full Credits to theia-mly for the Wonder-RSTB-Gen Tool: https://github.com/theia-mly/Wonder-RSTB-Gen
 namespace Fushigi.rstb
 {
+    // Only resource size tables with 0x16 headers supported
     public class RSTB
     {
-        [StructLayout(LayoutKind.Sequential, Size = 0x10)]
-        struct Header
-        {
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
-            public byte[] Magic; //RESTBL
+        string Magic;
+        UInt32 Version;
+        UInt32 StringSize;
+        public UInt32 Crc32bPairCount;
+        UInt32 CollisionPairCount;
+        Dictionary<UInt32, UInt32> Crc32bTable = new Dictionary<UInt32, UInt32>();
+        Dictionary<string, UInt32> CollisionPathPairTable = new Dictionary<string, UInt32>();
 
-            public uint Version; //1
-            public uint StringBlockSize; //160 for wonder
-            public uint CrcTableNum;
-            public uint NameTableNum;
+        // From https://github.com/dt-12345/totktools/blob/master/src/restbl.py and https://wonder.miraheze.org/wiki/RSIZETABLE_(File_Format)
+        private Dictionary<string, UInt32> FileTypeSizeTable = new Dictionary<string, UInt32>()
+        {
+            {"ainb", 0x200 },
+            {"asb", 0x228 },
+            {"baatarc", 0x100 },
+            {"baev", 0x120 },
+            {"bagst", 0x100 },
+            {"bars", 0x240 },
+            {"bcul", 0x100 },
+            {"beco", 0x100 },
+            {"belnk", 0x100 },
+            {"bfarc", 0x100 },
+            {"bfevfl", 0x120 },
+            {"bfsha", 0x100 },
+            {"bhtmp", 0x100 },
+            {"blal", 0x100 },
+            {"blarc", 0x1000 },
+            {"blwp", 0x100 },
+            {"bnsh", 0x100 },
+            {"bntx", 0x2000 },
+            {"bphcl", 0x100 },
+            {"bphhb", 0x100 },
+            {"bphnm", 0x120 },
+            {"bphsh", 0x170 },
+            {"bslnk", 0x100 },
+            {"bstar", 0x120 },
+            {"bwav", 0x100 },
+            {"byml", 0x100 },
+            {"cai", 0x100 },
+            {"chunk", 0x100 },
+            {"crbin", 0x100 },
+            {"cutinfo", 0x100 },
+            {"dpi", 0x100 },
+            {"genvb", 0x1000 },
+            {"jpg", 0x100 },
+            {"pack", 0x180 },
+            {"png", 0x100 },
+            {"quad", 0x100 },
+            {"release.sarc", 0x1000 },
+            {"rsizetable", 0x100 },
+            {"sarc", 0x180 },
+            {"tscb", 0x100 },
+            {"txt", 0x100 },
+            {"txtg", 0x100 },
+            {"vsts", 0x100 },
+            {"wbr", 0x100 },
+        };
+        private string sizeTableFileName;
+
+        public UInt32 GetFileTypeSize(string fileType)
+        {
+            try
+            {
+                return FileTypeSizeTable[fileType];
+            }
+            catch
+            {
+                return 0;
+            }
         }
 
-        /// <summary>
-        /// A lookup of file hashes and their resource sizes used.
-        /// </summary>
-        public Dictionary<uint, uint> HashToResourceSize = new Dictionary<uint, uint>();
 
-        /// <summary>
-        /// A lookup of file names and their resource sizes used.
-        /// This is only used when hashes conflict and cannot be used for the hash table.
-        /// </summary>
-        public Dictionary<string, uint> StringToResourceSize = new Dictionary<string, uint>();
-
-        /// <summary>
-        /// The RSTB file header.
-        /// </summary>
-        private Header FileHeader;
-
-        /// <summary>
-        /// The file name for the RSTB size table.
-        /// </summary>
-        public string sizeTableFileName;
-
-        /// <summary>
-        /// Sets a resource given a file path and decompressed size.
-        /// </summary>
-        /// <param name="filePath"></param>
-        /// <param name="decompressed_size"></param>
-        public void SetResource(string filePath, uint decompressed_size)
+        public static void LoadSizetable(IProgress<(string operationName, float? progress)> progress)
         {
-            string path = filePath.Replace(".zs", "");
-            string ext = Path.GetExtension(filePath);
+            var rom_path = UserSettings.GetModRomFSPath();
+            var rel_rstb_folder = Path.Combine("System", "Resource");
+            var rstb_folder = "";
 
-            uint hash = Crc32.Compute(path);
-            uint size = 0;
-
-            size = CalculateResourceSize(decompressed_size, ext);
-
-            if (HashToResourceSize.ContainsKey(hash))
+            if (Directory.Exists(Path.Combine(rom_path, rel_rstb_folder)))
             {
-                HashToResourceSize[hash] = size;
+                rstb_folder = Path.Combine(rom_path, rel_rstb_folder);
             }
             else
             {
-                HashToResourceSize[hash] = size;
-                Logger.Logger.LogWarning("RSTB", $"Added new RSTB entry: {path}");
+                rstb_folder = Path.Combine(UserSettings.GetRomFSPath(), rel_rstb_folder);
             }
-        }
 
-        /// <summary>
-        /// Loads the resource table from the romfs or saved content path configured in the tool settings.
-        /// </summary>
-        public void Load(string file)
-        {
-            sizeTableFileName = file;
-            var path =  FileUtil.FindContentPath(Path.Combine("System", "Resource", file));
-            if (!File.Exists(path))
+            foreach (var sizetable in Directory.GetFiles(rstb_folder))
             {
-                return;
+                if (sizetable.Contains(".rsizetable.zs"))
+                {
+                    var game_version = sizetable.Replace("\\", "/").Split("/").Last().Split('.')[^3];
+                    if (!File.Exists(sizetable))
+                    {
+                        Console.WriteLine($"Error: Could not find RSTB in location {sizetable}.");
+                        return;
+                    }
+
+                    Console.WriteLine("RSTB found.");
+
+                    RSTB rstb = new RSTB();
+                    rstb.Load(Path.GetFileName(sizetable));
+                    rstb.UpdateTable(rom_path, game_version, progress);
+                    rstb.Save(rom_path);
+
+                    Console.WriteLine($"Created RSTB for game version {game_version}.");
+                }
             }
-            Read(new MemoryStream(FileUtil.DecompressFile(path)));
         }
 
-        /// <summary>
-        /// Save the resource table to the saved romfs path configured in the tool settings.
-        /// </summary>
-        public void Save(string dir)
+        public DecompressionStream DecompressStream(FileStream compressedStream)
         {
-            if (HashToResourceSize.Count == 0) //File not loaded, return
-                return;
-           
-                dir = Path.Combine(dir, "System", "Resource");
-           
-            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            return new DecompressionStream(compressedStream);
+        }
 
-            var mem = new MemoryStream();
-            Write(mem);
+        public static byte[] CompressData(byte[] fileBytes)
+        {
+            byte[] compressedData;
+
+            using (var compressor = new ZstdSharp.Compressor(19))
+            {
+                compressedData = compressor.Wrap(new System.Span<byte>(fileBytes)).ToArray();
+            }
+
+            return compressedData;
+        }
+
+        public void ReadFile(Stream stream)
+        {
+            using (BinaryReader reader = new BinaryReader(stream, Encoding.UTF8, false))
+            {
+                // Get File Magic (Should be "RESTBL")
+                Magic = new string(reader.ReadChars(6));
+              
+                // Get Version (should be 1)
+                Version = reader.ReadUInt32();
+                // Get String Size
+                StringSize = reader.ReadUInt32();
+
+                // Get Crc32b hash array size
+                Crc32bPairCount = reader.ReadUInt32();
+
+                // Get Collision Pair size
+                CollisionPairCount = reader.ReadUInt32();
+
+                for (int i = 0; i < Crc32bPairCount; i++)
+                {
+                    UInt32 hash = reader.ReadUInt32();
+                    UInt32 value = reader.ReadUInt32();
+                    Crc32bTable.Add(hash, value);
+                }
+
+                for (int i = 0; i < CollisionPairCount; i++)
+                {
+                    string key = new string(reader.ReadChars((int)StringSize));
+                    UInt32 value = reader.ReadUInt32();
+                    CollisionPathPairTable.Add(key, value);
+                }
+            }
+        }
+
+        private void EditCrc32bEntry(UInt32 hash, UInt32 value)
+        {
+            Crc32bTable[hash] = value;
+            Crc32bPairCount = (UInt32)Crc32bTable.Count;
+        }
+
+        private void EditCrc32bEntryFromPath(string path, UInt32 value)
+        {
+            UInt32 hash = (UInt32)Crc32.Compute(path);
+            EditCrc32bEntry(hash, value);
+        }
+
+        private UInt32 CalcSizeFromFile(string path, uint decompressed_size = 0)
+        {
+            string fileType = path.Replace(".zs", "").Split('.').Last();
+            UInt32 size = 0;
+
+            if (path.Contains(".zs"))
+            {
+                using (FileStream fileStream = File.OpenRead(path))
+                {
+                    byte[] decompressedData;
+
+                    using (var decompressor = new ZstdSharp.Decompressor())
+                    {
+                        decompressedData = decompressor.Unwrap(new ReadOnlySpan<byte>(File.ReadAllBytes(path))).ToArray();
+                        size = (UInt32)decompressedData.Length;
+                    }
+                }
+            }
+            else
+            {
+                using (FileStream fileStream = File.OpenRead(path))
+                {
+                    size = (UInt32)fileStream.Length;
+                }
+            }
+
+            return CalculateResourceSize(size, fileType, path);
+        }
+
+        private UInt32 CalculateResourceSize(uint size, string fileType, string path)
+        {
+            switch (fileType)
+            {
+                case "bfres":
+                    return CalcSizeForBFRES(size);
+                case "bgyml":
+                    return CalcSizeForBGYML(size);
+                case "bkres":
+                    return CalcSizeForBKRES(size);
+                case "bphsc":
+                    return CalcSizeForBPHSC(size);
+                default:
+                    // Round up
+                    size = (UInt32)((size + 0x1F) & -0x20);
+
+                    try
+                    {
+                        fileType = path.Split('.')[^3] + "." + path.Split('.')[^2];
+                        size += FileTypeSizeTable[fileType];
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            fileType = path.Split('.')[^2];
+                            size += FileTypeSizeTable[fileType];
+                        }
+                        catch
+                        {
+                            try
+                            {
+                                fileType = path.Split('.')[^1];
+                                size += FileTypeSizeTable[fileType];
+                            }
+                            catch
+                            {
+                                return UInt32.MaxValue;
+                            }
+                        }
+                    }
+
+                    return size;
+            }
+        }
+
+        private UInt32 CalcSizeForBFRES(UInt32 fileSize)
+        {
+            return (UInt32)(1.01 * fileSize + 1205565);
+        }
+
+        private UInt32 CalcSizeForBGYML(UInt32 fileSize)
+        {
+            return (UInt32)(9627 * MathF.Exp(1.35E-4f * (float)fileSize) + 1200);
+        }
+
+        private UInt32 CalcSizeForBKRES(UInt32 fileSize)
+        {
+            return (UInt32)(1.01 * fileSize + 77370);
+        }
+
+        private UInt32 CalcSizeForBPHSC(UInt32 fileSize)
+        {
+            return (UInt32)(1.01 * fileSize + 3200);
+        }
+
+        public void UpdateTable(string path, string game_version, IProgress<(string operationName, float? progress)> progress)
+        {
+            string[] modFiles = Directory.GetFiles(path, "*", SearchOption.AllDirectories);
+            int game_version_int = int.Parse(String.Join("", game_version.Split('.')));
+
+            int i = 0;
+            foreach (string file in modFiles)
+            {
+                if(!File.Exists(file))
+                {
+                    continue;
+                }
+
+                if (!file.Contains("ignore__"))
+                {
+                    if (file.Contains("ResourceSizeTable"))
+                    {
+                        string rs_game_version = file.Replace("\\", "/").Split("/").Last().Split('.')[^3];
+                        int rs_game_version_int = int.Parse(String.Join("", rs_game_version.Split('.')));
+
+                        if (rs_game_version_int >= game_version_int)
+                        {
+                            continue;
+                        }
+                    }
+
+                    string relPath = file.Split(path).Last().Replace("\\", "/").Substring(1);
+                    relPath = relPath.Replace(".zs", "");
+                    UInt32 size = CalcSizeFromFile(file);
+
+                    progress.Report((relPath, i / (float)modFiles.Length));
+                    i++;
+
+                    try
+                    {
+                        if (size != UInt32.MaxValue)
+                        {
+                            Console.WriteLine(relPath);
+                            EditCrc32bEntryFromPath(relPath, size);
+                        }
+                        else
+                        {
+                            Console.WriteLine($"File {relPath} skipped");
+                        }
+                    }
+                    catch
+                    {
+                        Console.WriteLine($"File {relPath} skipped");
+                    }
+                }
+            }
+
+            string RSTBPath = Path.Combine(UserSettings.GetModRomFSPath(), "System", "Resource", sizeTableFileName);
+            string relPathRSTB = RSTBPath.Split(path).Last().Replace("\\", "/").Substring(1);
+            relPathRSTB = relPathRSTB.Replace(".zs", "");
+            UInt32 sizeRSTB = GetRSTBSize() + FileTypeSizeTable["rsizetable"];
+
+            Console.WriteLine(relPathRSTB);
+            EditCrc32bEntryFromPath(relPathRSTB, sizeRSTB);
+        }
+
+        private UInt32 GetRSTBSize()
+        {
+            // 0x12 = Header Size
+            return 0x12 + 8 * Crc32bPairCount + (StringSize + 4) * CollisionPairCount;
+        }
+
+        public void SetResource(string relPath, uint decompressed_size)
+        {
+            string file = Path.Combine(UserSettings.GetModRomFSPath(), relPath);
+            relPath = relPath.Replace(".zs", "");
+            string fileType = file.Replace(".zs", "").Split('.').Last();
+            UInt32 size = CalculateResourceSize(decompressed_size, fileType, file);
+
             try
             {
-                File.WriteAllBytes(
-                Path.Combine(dir, sizeTableFileName), 
-                FileUtil.CompressData(mem.ToArray())
-                );
-            }
-            catch (IOException e)
-            {
-                Logger.Logger.LogError(e);
-                //Likely due to the course being open in the game, caught to prevent crash
-                //TODO: notify the user
-            }
-        }
-
-        private void Read(Stream stream)
-        {
-            using (var reader = new BinaryReader(stream))
-            {
-                FileHeader = new Header()
+                if (size != UInt32.MaxValue)
                 {
-                    Magic = reader.ReadBytes(6), //RESTBL
-                    Version = reader.ReadUInt32(),
-                    StringBlockSize = reader.ReadUInt32(),
-                    CrcTableNum = reader.ReadUInt32(),
-                    NameTableNum = reader.ReadUInt32(),
-                };
-                for (int i = 0; i < FileHeader.CrcTableNum; i++)
-                {
-                    uint hash = reader.ReadUInt32();
-                    uint size = reader.ReadUInt32();
-                    HashToResourceSize.Add(hash, size);
+                    Console.WriteLine(relPath);
+                    EditCrc32bEntryFromPath(relPath, size);
                 }
-                for (int i = 0; i < FileHeader.NameTableNum; i++)
-                {
-                    //Fixed 128 byte string in UTF8 format
-                    string name = Encoding.UTF8.GetString(reader.ReadBytes(128)).Replace("\0", string.Empty);
-                    uint size = reader.ReadUInt32();
-                    StringToResourceSize.Add(name, size);
-                }
-            }
-        }
-
-        private void Write(Stream stream)
-        {
-            FileHeader.CrcTableNum = (uint)this.HashToResourceSize.Count;
-
-            using (var writer = new BinaryWriter(stream))
-            {
-                writer.Write(FileHeader.Magic);
-                writer.Write(FileHeader.Version);
-                writer.Write(FileHeader.StringBlockSize);
-                writer.Write(FileHeader.CrcTableNum);
-                writer.Write(FileHeader.NameTableNum);
-
-                //Sort by hash
-                foreach (var pair in HashToResourceSize.OrderBy(x => x.Key))
-                {
-                    writer.Write(pair.Key);
-                    writer.Write(pair.Value);
-                }
-                foreach (var pair in StringToResourceSize.OrderBy(x => x.Key))
-                {
-                    writer.Write(new byte[128]); //reserve string space
-                    //write string
-                    writer.Seek(-128, SeekOrigin.Current);
-                    writer.Write(Encoding.UTF8.GetBytes(pair.Key));
-                    writer.Write(pair.Value);
-                }
-            }
-        }
-
-        private uint CalculateResourceSize(uint decompressed_size, string ext)
-        {
-            //According to BOTW wiki, calculation goes like this 
-            //(size rounded up to multiple of 32) + CONSTANT + sizeof(ResourceClass) + PARSE_SIZE
-
-            //Round to nearest 32
-            var size = (decompressed_size + 31) & -32;
-
-            //Formats which are verified to be the correct size <- So this is a lie
-            switch (ext)
-            {
-                case ".byml": //For bcett.byml, the total added after rounding is always 0x100 bytes
-                    return (uint)size + 0x100;
-                case ".pack": //Always 0x180 including actor .pack files
-                case ".sarc": //Mal and agl sarc files
-                case ".blarc": //Layout sarc files
-                    return (uint)size + 0x180;
-                case ".genvb": //Tested from Env folder
-                    return (uint)size + 0x2000;
-                case ".bgyml":
-                    return (UInt32)(9627 * MathF.Exp(1.35E-4f * (float)size) + 1200); // Credits to Theia's RSTB Gen tool for size calculation https://github.com/theia-mly/Wonder-RSTB-Gen
-            }
-
-            //Default
-            return (uint)size + 0x1000;
-        }
-
-        /// <summary>
-        /// A test to verify the padding size of resource buffers from a folder of files.
-        /// </summary>
-        private void TestPrintResourceBuffer(string folder)
-        {
-            foreach (var file in RomFS.GetFiles(folder))
-            {
-                //Decompressed file size
-                var size = 0;
-                if (file.EndsWith(".zs"))
-                    size = (int)FileUtil.DecompressFile(file).Length;
                 else
-                    size = (int)new FileInfo(file).Length;
-
-                //Get resource hash
-                string path = $"{folder}/{Path.GetFileName(file).Replace(".zs", "")}";
-                uint hash = Crc32.Compute(path);
-
-                if (HashToResourceSize.TryGetValue(hash, out uint value))
                 {
-                    //Round to nearest 32
-                    size = (size + 31) & -32;
-
-                    //Find difference in raw file size and resource size
-                    uint resource_size = value;
-                    int diff = (int)resource_size - size;
-                    Logger.Logger.LogMessage("RSTB", $"decomp_size {size} resource_size difference {diff} path {path}");
+                    Console.WriteLine($"File {relPath} skipped");
                 }
             }
+            catch
+            {
+                Console.WriteLine($"File {relPath} skipped");
+            }
+        }
+
+
+
+        public void Load(string file)
+        {
+            // Get file
+            sizeTableFileName = file;
+            var path = FileUtil.FindContentPath(Path.Combine("System", "Resource", file));
+            using (FileStream fileStream = File.OpenRead(path))
+            {
+                DecompressionStream fileStreamDecomp = DecompressStream(fileStream);
+                ReadFile(fileStreamDecomp);
+
+                fileStream.Close();
+            }
+        }
+
+        public void Save(string path)
+        {
+            path = Path.Combine(path, "System", "Resource");
+            Console.WriteLine(path);
+            if (!Directory.Exists(path)) Directory.CreateDirectory(path);
+
+            var memoryStream = new MemoryStream();
+            using (BinaryWriter writer = new BinaryWriter(memoryStream, Encoding.UTF8, false))
+            {
+                writer.Write(Encoding.UTF8.GetBytes(Magic));
+                writer.Write(Version);
+                writer.Write(StringSize);
+                writer.Write(Crc32bPairCount);
+                writer.Write(CollisionPairCount);
+
+                foreach (var entry in Crc32bTable.OrderBy(x => x.Key))
+                {
+                    writer.Write(entry.Key);
+                    writer.Write(entry.Value);
+                }
+
+                foreach (var entry in CollisionPathPairTable.OrderBy(x => x.Key))
+                {
+                    writer.Write(new byte[128]);
+                    writer.Seek(-128, SeekOrigin.Current);
+                    writer.Write(Encoding.UTF8.GetBytes(entry.Key));
+                    writer.Write(entry.Value);
+                }
+            }
+
+            File.WriteAllBytes(Path.Combine(path, sizeTableFileName), CompressData(memoryStream.ToArray()));
         }
     }
 }

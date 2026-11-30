@@ -28,20 +28,11 @@ internal class LevelViewportWM()
     {
         ctx = mEditContext;
         VP = viewport;
-        if (!ImGui.BeginChild("LevelViewport", size))
-        {
-            ImGui.EndChild();
-            return;
-        }
 
-        //if (!hasSetCamera)
-        //{
-        //    VP.Camera.Distance = 10;
-        //    VP.Camera.IsOrthographic = false;
-        //    hasSetCamera = true;
-        //}
+        if (ImGui.BeginChild("LevelViewport", size))
+            DrawViewport(size, deltaSeconds, areaScene);
 
-        DrawViewport(size, deltaSeconds, areaScene);
+        ImGui.EndChild();
     }
 
     public void DrawViewport(Vector2 size, double deltaSeconds, CourseAreaScene areaScene)

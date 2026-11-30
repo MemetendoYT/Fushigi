@@ -71,50 +71,44 @@ namespace Fushigi.ui.widgets
             ImGui.SetNextWindowSize(new Vector2(500 * MainWindow.dpiScale, 500 * MainWindow.dpiScale), ImGuiCond.Once);
 
             // Window
-            if (ImGui.Begin("Course Settings", ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoCollapse))
+            if (ImGui.Begin("Course Settings", ref continueDisplay, ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoCollapse))
             {
-                // Close Button
-                if (ImGui.Button("Close"))
-                {
-                    continueDisplay = false;
 
-                    // Remove empty strings from lists from Suggest Badge List
-                    var suggestBadgeList = courseInfo.SuggestBadgeList;
-                    if (suggestBadgeList != null)
-                    {
-                        for (int i = 0; i < suggestBadgeList.Count; i++)
-                            if (Ounce.Convert(suggestBadgeList[i], Ounce.CourseInfoNames) == "") suggestBadgeList.Remove(suggestBadgeList[i]);
+                //// Remove empty strings from lists from Suggest Badge List
+                //var suggestBadgeList = courseInfo.SuggestBadgeList;
+                //if (suggestBadgeList != null)
+                //{
+                //    for (int i = 0; i < suggestBadgeList.Count; i++)
+                //        if (Ounce.Convert(suggestBadgeList[i], Ounce.CourseInfoNames) == "") suggestBadgeList.Remove(suggestBadgeList[i]);
 
-                        if (suggestBadgeList.Count == 0) suggestBadgeList = null;
-                    }
+                //    if (suggestBadgeList.Count == 0) suggestBadgeList = null;
+                //}
 
-                    courseInfo.SuggestBadgeList = suggestBadgeList;
+                //courseInfo.SuggestBadgeList = suggestBadgeList;
 
-                    //  from Tips Tags
-                    var tipsTags = courseInfo.TipsTags;
-                    if (tipsTags != null)
-                    {
-                        for (int i = 0; i < tipsTags.Count; i++)
-                            if (Ounce.Convert(tipsTags[i], Ounce.CourseInfoNames) == "") tipsTags.Remove(tipsTags[i]);
+                ////  from Tips Tags
+                //var tipsTags = courseInfo.TipsTags;
+                //if (tipsTags != null)
+                //{
+                //    for (int i = 0; i < tipsTags.Count; i++)
+                //        if (Ounce.Convert(tipsTags[i], Ounce.CourseInfoNames) == "") tipsTags.Remove(tipsTags[i]);
 
-                        if (tipsTags.Count == 0) tipsTags = null;
-                    }
+                //    if (tipsTags.Count == 0) tipsTags = null;
+                //}
 
-                    courseInfo.TipsTags = tipsTags;
+                //courseInfo.TipsTags = tipsTags;
 
-                    //  from Tips Infos
-                    var tipsInfo = courseInfo.TipsInfo;
-                    if (tipsInfo != null)
-                    {
-                        for (int i = 0; i < tipsInfo.Count; i++)
-                            if (Ounce.Convert(tipsInfo[i].Cond, Ounce.CourseInfoNames) == "" && string.IsNullOrEmpty(tipsInfo[i].Label)) tipsInfo.Remove(tipsInfo[i]);
+                ////  from Tips Infos
+                //var tipsInfo = courseInfo.TipsInfo;
+                //if (tipsInfo != null)
+                //{
+                //    for (int i = 0; i < tipsInfo.Count; i++)
+                //        if (Ounce.Convert(tipsInfo[i].Cond, Ounce.CourseInfoNames) == "" && string.IsNullOrEmpty(tipsInfo[i].Label)) tipsInfo.Remove(tipsInfo[i]);
 
-                        if (tipsInfo.Count == 0) tipsInfo = null;
-                    }
+                //    if (tipsInfo.Count == 0) tipsInfo = null;
+                //}
 
-                    courseInfo.TipsInfo = tipsInfo;
-
-                }
+                //courseInfo.TipsInfo = tipsInfo;
 
                 // Setting Tabs
                 if (ImGui.BeginTabBar("CourseSettingsTypes", ImGuiTabBarFlags.None))

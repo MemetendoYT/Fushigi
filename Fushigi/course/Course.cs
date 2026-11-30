@@ -4,6 +4,7 @@ using Fushigi.env;
 using Fushigi.gl;
 using Fushigi.Logger;
 using Fushigi.rstb;
+using Fushigi.ui.widgets;
 using Fushigi.util;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
@@ -12,18 +13,19 @@ namespace Fushigi.course
 {
     public class Course
     {
-        public Course(string courseName)
+        public Course(string courseName, bool isWorldMap)
         {
             mCourseName = courseName;
 
-            if (!IsWorldMap)
+            if (!isWorldMap)
             {
                 mCourseInfo = new CourseInfo(mCourseName, IsWorldMap);
                 mMapAnalysisInfo = new MapAnalysisInfo(mCourseName);
             }
             else
             {
-                mWorldInfo = new WorldMapInfo(mCourseName);
+                IsWorldMap = true;
+                mWorldInfo = new WorldMapInfo(mCourseName, this);
             }
 
             if (!Ounce.isOunce)
@@ -34,15 +36,6 @@ namespace Fushigi.course
         public string GetName()
         {
             return mCourseName;
-        }
-
-        public static void SetIsWorldMap(bool value)
-        {
-            IsWorldMap = value;
-        }
-        public static bool GetIsWorldMap()
-        {
-            return IsWorldMap;
         }
         public void SetName(string newName)
         {
@@ -357,11 +350,11 @@ namespace Fushigi.course
         public WorldMapInfo mWorldInfo;
         public MapAnalysisInfo mMapAnalysisInfo;
         public StageLoadInfo mStageLoadInfo;
-        public static bool IsOneAreaCourse;
-        public static string Catergory;
-        public static bool updateStageParam;
+        public bool IsOneAreaCourse;
+        public string Catergory;
+        public bool updateStageParam;
         private bool overWriteCourseParam;
-        public static bool IsWorldMap;
+        public bool IsWorldMap;
     }
 }
 

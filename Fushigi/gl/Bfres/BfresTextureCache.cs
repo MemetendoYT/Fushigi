@@ -51,9 +51,22 @@ namespace Fushigi.gl.Bfres
             var hash = GetHashSHA1(compressed_data);
             string path = Path.Combine("TextureCache", $"{hash}.bin");
 
-            File.WriteAllBytes(path, output);
-        }
+            if (File.Exists(path))
+                return;
 
+
+            string tempPath = path + "." + Guid.NewGuid() + ".tmp";
+            File.WriteAllBytes(tempPath, output);
+
+            try
+            {
+                File.Move(tempPath, path);
+            }
+            catch (IOException)
+            {
+                File.Delete(tempPath);
+            }
+        }
         //Hash algorithm for cached textures. Make sure to only decompile unique/new textures
         static string GetHashSHA1(Span<byte> data)
         {

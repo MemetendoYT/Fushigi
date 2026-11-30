@@ -26,20 +26,15 @@ namespace Fushigi.gl.Bfres
 
         private uint ArrayCount = 1;
 
-        public BfresTextureRender(GL gl, BntxTexture texture) : base(gl)
+        public BfresTextureRender(GL gl, BntxTexture texture, bool useSrgb = true) : base(gl)
         {
-            Load(texture);
+            Load(texture, useSrgb);
         }
 
-
-        public BfresTextureRender(GL gl) : base(gl)
-        {
-        }
-
-        public void Load(BntxTexture texture)
+        public void Load(BntxTexture texture, bool useSrgb = true)
         {
             this.Target = TextureTarget.Texture2D;
-            this.IsSrgb = texture.IsSrgb;
+            this.IsSrgb = texture.IsSrgb && useSrgb;
             this.Name = texture.Name;
 
             if (texture.SurfaceDim == SurfaceDim.Dim2DArray)
@@ -147,11 +142,6 @@ namespace Fushigi.gl.Bfres
                         PushImageData(surface, mipLevel, (int)texture.ArrayCount);
                     }
                 }
-            }
-
-            if (texture.MipCount > 1)
-            {
-                _gl.GenerateMipmap(this.Target);
             }
             this.Unbind();
         }

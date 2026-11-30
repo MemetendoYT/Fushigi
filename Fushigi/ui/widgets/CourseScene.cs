@@ -32,18 +32,12 @@ namespace Fushigi.ui.widgets
             this.mPopupModalHost = popupModalHost;
             selectedArea = course.GetArea(0);
             undoWindow = new UndoWindow();
-            envPaletteWindow = new EnvPaletteWindow();
             activeViewport = null!;
             LevelViewport._courseScene = this;
-
-            if (UserSettings.GetBootupSkin() == null)
-                UserSettings.SetBootupSkin("");
-
-            string bootupskin = UserSettings.GetBootupSkin() == "" ? "DefaultBgUnitSkinConfigTable" : UserSettings.GetBootupSkin();
-            SkinTable ??= BymlSerialize.Deserialize<DefaultBgUnitSkinConfigTable>(
-            RomFS.GetOrLoadBootUpPack().OpenFile(
-            $"System/CombinationDataTableData/{bootupskin}.pp__CombinationDataTableData.bgyml"));
+            SkinTable = BymlSerialize.Deserialize<DefaultBgUnitSkinConfigTable>(
+            RomFS.GetOrLoadBootUpPack().OpenFile($"System/CombinationDataTableData/DefaultBgUnitSkinConfigTable.pp__CombinationDataTableData.bgyml"));
             DRPC.UpdateDRPC(this);
+            envPaletteWindow = new EnvPaletteWindow();
         }
 
         #region Variables
@@ -68,7 +62,7 @@ namespace Fushigi.ui.widgets
         readonly IPopupModalHost mPopupModalHost;
         public CourseArea selectedArea;
 
-        public static readonly Dictionary<string, bool> mLayersVisibility = [];
+        public readonly Dictionary<string, bool> mLayersVisibility = [];
 
         bool mHasFilledLayers = false;
         bool mAllLayersVisible = true;
@@ -94,16 +88,15 @@ namespace Fushigi.ui.widgets
         private LevelViewport oldViewport;
         private bool reverseGlobalLink;
         public CourseAreaEditContext mEditContext;
-        public static List<string> ActorTypes = Enum.GetNames<CourseActorType>().ToList();
-        public static Dictionary<string, bool> ActorTypeEnabled = new Dictionary<string, bool>();
  
         public static bool blankLevel = false;
 
         string mActorSearchText = "";
 
         CourseLink? mSelectedGlobalLink = null;
+        internal bool hasUnsavedChanges;
 
-      
+
         #endregion
 
         public Course GetCourse()
@@ -158,22 +151,22 @@ namespace Fushigi.ui.widgets
             resourceFiles = resourceFiles.Distinct().Where(x => !string.IsNullOrEmpty(x)).ToList();
             //Unload any unused resources in the cache
             //BfresTextureRender.clearTextures();
-            List<string> removed = [];
-            foreach (var bfres in BfresCache.Cache)
-            {
-                //Not currently used by area, dispose
-                if (!resourceFiles.Contains(bfres.Key))
-                {
-                    if (bfres.Value.IsCompleted)
-                        bfres.Value.Result?.Dispose();
+            //List<string> removed = [];
+            //foreach (var bfres in BfresCache.Cache)
+            //{
+            //    //Not currently used by area, dispose
+            //    if (!resourceFiles.Contains(bfres.Key))
+            //    {
+            //        if (bfres.Value.IsCompleted)
+            //            bfres.Value.Result?.Dispose();
 
-                    removed.Add(bfres.Key);
+            //        removed.Add(bfres.Key);
 
-                }
-            }
+            //    }
+            //}
 
-            foreach (var bfres in removed)
-                BfresCache.Cache.Remove(bfres);
+            //foreach (var bfres in removed)
+            //    BfresCache.Cache.Remove(bfres);
 
             //Load all used resources
             for (int i = 0; i < resourceFiles.Count; i++)
@@ -428,16 +421,12 @@ namespace Fushigi.ui.widgets
 
             }
 
-            if (!Course.IsWorldMap)
+            if (!course.IsWorldMap)
             {
                 BymlHashTable old_croot = course.mCourseInfo.Serialize();
                 var old_cbyml = new Byml.Byml(old_croot);
                 var old_csize = AreaParam.GetDecompressedSize(old_cbyml);
             }
-
-            ActorTypes.Add("Custom");
-            foreach (var actor in ActorTypes)
-                ActorTypeEnabled[actor] = true;
 
             cs.activeViewport = cs.viewports[cs.selectedArea];
 
@@ -481,7 +470,7 @@ namespace Fushigi.ui.widgets
 
             SelectActorAndLayerPanel();
 
-            if (!Course.IsWorldMap)
+            if (!course.IsWorldMap)
             {
                 SimultaneousGroupPanel();
 
@@ -501,23 +490,9 @@ namespace Fushigi.ui.widgets
                 CourseSave.backupTime = 0;
             }
 
-
-            if (showTalkingFlower)
-            {
-                var ctx = areaScenes[selectedArea].EditContext;
-                TalkingFlower.Draw(ref showTalkingFlower, mPopupModalHost, ctx);
-            }
-
-            if (showPaletteWindow)
-                envPaletteWindow.Draw(ref showPaletteWindow, mPopupModalHost);
-
-
-            if (showGlobalLinkWindow)
-                DrawGlobalLinksPanel(ref showGlobalLinkWindow, mPopupModalHost, gLink, linkNumb);
-
             ulong selectionVersionBefore = areaScenes[selectedArea].EditContext.SelectionVersion;
 
-            bool status = ImGui.Begin("Viewports", ImGuiWindowFlags.NoNav);
+            //bool status = ImGui.Begin("Viewports", ImGuiWindowFlags.NoNav);
 
             if (ImGui.BeginTabBar("ViewportTabs"))
             {
@@ -528,19 +503,9 @@ namespace Fushigi.ui.widgets
                     if (!viewports.TryGetValue(area, out var viewport))
                         continue;
 
-                    if (ImGui.BeginTabItem(area.GetName()))
+                    bool open = true;
+                    if (ImGui.BeginTabItem(area.GetName(), ref open, ImGuiTabItemFlags.NoAssumedClosure))
                     {
-
-                        if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
-                            ImGui.OpenPopup($"AreaTabMenu_{i}");
-
-                        if (ImGui.BeginPopup($"AreaTabMenu_{i}"))
-                        {
-                            if (ImGui.MenuItem("Remove Area"))
-                                removeArea();
-
-                            ImGui.EndPopup();
-                        }
 
                         if ((ImGui.GetIO().KeyCtrl) && ImGui.IsKeyPressed(ImGuiKey.W))
                             removeArea();
@@ -572,9 +537,7 @@ namespace Fushigi.ui.widgets
                             RunGlobalPicker();
                         }
 
-                        envPaletteWindow.Load(gl, area.mAreaParams, area.mInitEnvPalette);
-
-                        ViewportMenuBar(area, viewport);
+                        ViewportMenuBar(area, viewport, gl);
 
                         var io = ImGui.GetIO();
 
@@ -590,7 +553,7 @@ namespace Fushigi.ui.widgets
                         var drawPos = ImGui.GetCursorScreenPos();
                         ImGui.SetCursorScreenPos(drawPos);
 
-                        if (!Course.IsWorldMap)
+                        if (!course.IsWorldMap)
                             viewport.Draw(size, deltaSeconds, mLayersVisibility);
                         else
                             viewport.DrawWM(size, deltaSeconds, mLayersVisibility);
@@ -600,9 +563,7 @@ namespace Fushigi.ui.widgets
                         insideViewport = ImGui.IsMouseHoveringRect(viewport.vpMin, viewport.vpMax);
                         viewport.DrawOverlay();
 
-
                         DrawComments(viewport, mEditContext, area);
-
 
                         bool placingActor =
                             viewport.mObjectPickingRequest != null ||
@@ -622,6 +583,9 @@ namespace Fushigi.ui.widgets
                         ImGui.EndChild();     // End ViewportContent
                         ImGui.EndTabItem();   // End tab
                     }
+
+                    if (!open)
+                        removeArea();
                 }
 
                 if (ImGui.TabItemButton("+"))
@@ -651,8 +615,8 @@ namespace Fushigi.ui.widgets
                 lastCreatedViewports = viewports;
             }
 
-            if (status)
-                ImGui.End();
+            //if (status)
+            //    ImGui.End();
         }
 
         private void CourseUnitView(CourseUnitHolder unitHolder)
@@ -1052,7 +1016,10 @@ namespace Fushigi.ui.widgets
             var widgetTopLeft = ImGui.GetCursorScreenPos();
 
             var widgetSize = ImGui.GetContentRegionAvail();
-            ImGui.InvisibleButton("MiniMapWidget", widgetSize);
+
+            if(widgetSize.X != 0 || widgetSize.Y != 0) 
+                ImGui.InvisibleButton("MiniMapWidget", widgetSize);
+
             bool isActive = ImGui.IsItemActive();
             bool isHovered = ImGui.IsItemHovered();
 
@@ -1211,11 +1178,9 @@ namespace Fushigi.ui.widgets
                 lvlRectTopLeft + miniCamPos + miniCamSize / 2 + new Vector2(0, lvlRectSize.Y),
                 ImGui.ColorConvertFloat4ToU32(ImGui.GetStyle().Colors[(int)col]), 6, 0, 3);
 
-            if (status)
                 ImGui.End();
-
         }
-        public void ViewportMenuBar(CourseArea area, LevelViewport viewport)
+        public void ViewportMenuBar(CourseArea area, LevelViewport viewport, GL gl)
         {
             ImGui.BeginChild(
                             "ViewportContent",
@@ -1231,7 +1196,7 @@ namespace Fushigi.ui.widgets
 
                 ImGui.PushStyleColor(ImGuiCol.Button, 0);
 
-                if (!Course.IsWorldMap)
+                if (!course.IsWorldMap)
                 {
                     if (ImGui.Button(IconUtil.ICON_ARCHIVE, icon_size))
                         showCourseSettings = true;
@@ -1259,11 +1224,6 @@ namespace Fushigi.ui.widgets
 
                 ImGui.SameLine();
 
-                if (ImguiHelper.DrawTextToggle(IconUtil.ICON_BORDER_ALL, viewport.ShowGrid, icon_size))
-                    viewport.ShowGrid = !viewport.ShowGrid;
-
-                ImGui.SameLine();
-
                 string current_palette = area.mInitEnvPalette == null ? "" : area.mInitEnvPalette.Name;
 
                 void SelectPalette(string name, string palette)
@@ -1281,20 +1241,6 @@ namespace Fushigi.ui.widgets
                     if (selected)
                         ImGui.SetItemDefaultFocus();
                 }
-
-
-                if (showAreaSettings)
-                    AreaSettings.Draw(ref showAreaSettings, mPopupModalHost, area.mAreaParams, viewport);
-
-                if (showCourseSettings)
-                    CourseSettings.Draw(ref showCourseSettings, mPopupModalHost, course.mCourseInfo, course.mMapAnalysisInfo, course.mStageLoadInfo);
-
-                if (showWorldMapSettings)
-                    WorldMapSettings.Draw(ref showWorldMapSettings, mPopupModalHost, course.mWorldInfo);
-
-                if (showActorVisibility)
-                    ActorVisibility.Draw(ref showActorVisibility);
-
 
                 ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(0, 0, 0, 0));
                 ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(1, 1, 1, 0.1f));
@@ -1323,7 +1269,6 @@ namespace Fushigi.ui.widgets
 
                 ImGui.SameLine();
 
-
                 bool useGameShaders = UserSettings.UseGameShaders();
                 if (ImguiHelper.DrawTextToggle(IconUtil.ICON_ADJUST, useGameShaders, icon_size))
                 {
@@ -1331,6 +1276,11 @@ namespace Fushigi.ui.widgets
                     UserSettings.SetGameShaders(useGameShaders);
                 }
                 ImGui.SetItemTooltip("Use Game Shaders");
+
+                ImGui.SameLine();
+
+                if (ImguiHelper.DrawTextToggle(IconUtil.ICON_BORDER_ALL, viewport.ShowGrid, icon_size))
+                    viewport.ShowGrid = !viewport.ShowGrid;
 
                 ImGui.SameLine();
 
@@ -1391,10 +1341,33 @@ namespace Fushigi.ui.widgets
                 }
                 ImGui.SetItemTooltip("Edit Actor Visibility");
                 ActorVisibility.SimpleOptions(this);
-
                 ImGui.PopStyleColor(1);
-                ImGui.EndChild();
             }
+            ImGui.EndChild();
+
+            if (showAreaSettings)
+                AreaSettings.Draw(ref showAreaSettings, mPopupModalHost, area.mAreaParams, viewport);
+
+            if (showCourseSettings)
+                CourseSettings.Draw(ref showCourseSettings, mPopupModalHost, course.mCourseInfo, course.mMapAnalysisInfo, course.mStageLoadInfo);
+
+            if (showWorldMapSettings)
+                WorldMapSettings.Draw(ref showWorldMapSettings, mPopupModalHost, course.mWorldInfo);
+
+            if (showActorVisibility)
+                ActorVisibility.Draw(ref showActorVisibility);
+
+            if (showTalkingFlower)
+            {
+                var ctx = areaScenes[selectedArea].EditContext;
+                TalkingFlower.Draw(ref showTalkingFlower, mPopupModalHost, ctx);
+            }
+
+            if (showPaletteWindow)
+                envPaletteWindow.Draw(ref showPaletteWindow, mPopupModalHost, area, gl);
+
+            if (showGlobalLinkWindow)
+                DrawGlobalLinksPanel(ref showGlobalLinkWindow, mPopupModalHost, gLink, linkNumb);
 
         }
 
@@ -1786,14 +1759,12 @@ namespace Fushigi.ui.widgets
             if (UserSettings.GetEnableTranslation())
                 actorName = Translate.FetchTranslatedName(actorName);
 
-            Console.WriteLine("placing actor");
             do
             {
                 ImGui.SetWindowFocus(area.mAreaName);
                 (pos, modifier) = await viewport.PickPosition(
                     $"Placing actor {actorName} -- Hold SHIFT to place multiple", mSelectedLayer, tokenSource);
 
-                Console.WriteLine("Adding the actor testy");
                 if (!pos.TryGetValue(out var posVec))
                 {
                     break;
@@ -1804,7 +1775,7 @@ namespace Fushigi.ui.widgets
                 posVec.Y = MathF.Round(posVec.Y * 2, MidpointRounding.AwayFromZero) / 2;
                 posVec.Z = 0.0f;
 
-                if (Course.IsWorldMap)
+                if (course.IsWorldMap)
                 {
                     posVec.Z = MathF.Round(posVec.Z * 2, MidpointRounding.AwayFromZero) / 2;
                 }
@@ -2104,18 +2075,13 @@ namespace Fushigi.ui.widgets
                 .Where(x => links.mLinks.Any(y => y.mSource == x.mHash)).ToList();
             if (ImGui.BeginTable("##Links", 2, ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.Resizable))
             {
-                CourseActor? selected = null;
                 RecursiveLinkFind(area, links, editContext, em, topLinks, []);
                 ImGui.EndTable();
             }
-
-            ImGui.PopClipRect();
-
-            ImGui.EndChild();
         }
         private void GlobalLinksPanel()
         {
-            if (!Course.IsOneAreaCourse || course.GetAreaCount() > 1)
+            if (!course.IsOneAreaCourse && course.GetAreaCount() > 1)
             {
                 ImGui.Begin("Global Links");
 
@@ -2206,35 +2172,36 @@ namespace Fushigi.ui.widgets
         {
             var editContext = areaScenes[selectedArea].EditContext;
 
-            bool status = ImGui.Begin("Selection Parameters", ImGuiWindowFlags.AlwaysVerticalScrollbar);
-
-            if (!mEditContext.IsAnySelected<FushigiCursor>() && activeViewport.cursor != null)
+            if (ImGui.Begin("Selection Parameters", ImGuiWindowFlags.AlwaysVerticalScrollbar))
             {
-                var cursor = activeViewport.cursor;
-                cursor.delta = 0;
-                FushigiCursor.pickActor = null;
+
+                if (!mEditContext.IsAnySelected<FushigiCursor>() && activeViewport.cursor != null)
+                {
+                    var cursor = activeViewport.cursor;
+                    cursor.delta = 0;
+                    FushigiCursor.pickActor = null;
+                }
+
+                if (mEditContext.IsAnySelected<FushigiCursor>())
+                    FushigiCursor.SelectedCursor(this);
+                else if (editContext.IsSingleObjectSelected(out CourseActor? mSelectedActor) || startedPicker)
+                    SelectedActor(mSelectedActor);
+                else if (editContext.IsSingleObjectSelected(out CourseUnit? mSelectedUnit))
+                    SelectedUnit(mSelectedUnit);
+                else if (CanSelectUnitRail())
+                    SelectedUnitRail(editContext.GetFirstObjectOfType<BGUnitRail>());
+                else if (editContext.IsSingleObjectSelected(out CourseRail? mSelectedRail))
+                    SelectedRail(mSelectedRail);
+                else if (editContext.IsSingleObjectSelected(out CourseRail.CourseRailPoint? mSelectedRailPoint) ||
+                         editContext.IsSingleObjectSelected(out CourseRail.CourseRailPointControl? mSelectedRailPointCont))
+                    SelectedRailPoint(mSelectedRailPoint);
+                else if (editContext.GetObjectCountOfType<CourseActor>() > 1)
+                    SelectedMultiple();
+                else
+                    NoneSelected();
+
             }
-
-            if (mEditContext.IsAnySelected<FushigiCursor>())
-                FushigiCursor.SelectedCursor(this);
-            else if (editContext.IsSingleObjectSelected(out CourseActor? mSelectedActor) || startedPicker)
-                SelectedActor(mSelectedActor);
-            else if (editContext.IsSingleObjectSelected(out CourseUnit? mSelectedUnit))
-                SelectedUnit(mSelectedUnit);
-            else if (CanSelectUnitRail())
-                SelectedUnitRail(editContext.GetFirstObjectOfType<BGUnitRail>());
-            else if (editContext.IsSingleObjectSelected(out CourseRail? mSelectedRail))
-                SelectedRail(mSelectedRail);
-            else if (editContext.IsSingleObjectSelected(out CourseRail.CourseRailPoint? mSelectedRailPoint) ||
-                     editContext.IsSingleObjectSelected(out CourseRail.CourseRailPointControl? mSelectedRailPointCont))
-                SelectedRailPoint(mSelectedRailPoint);
-            else if (editContext.GetObjectCountOfType<CourseActor>() > 1)
-                SelectedMultiple();
-            else
-                NoneSelected();
-
-            if (status)
-                ImGui.End();
+            ImGui.End();
         }
 
         public bool CanSelectUnitRail()
@@ -3134,7 +3101,7 @@ namespace Fushigi.ui.widgets
                     ImGui.TreePop();
                 }
 
-                if (!Course.IsWorldMap)
+                if (!course.IsWorldMap)
                 {
                     // Global Links Section
                     ImGui.AlignTextToFramePadding();
@@ -3142,7 +3109,7 @@ namespace Fushigi.ui.widgets
                     ImGui.Text("Global Links");
                     ImGui.Separator();
 
-                    if (!Course.IsOneAreaCourse || course.GetAreaCount() > 1)
+                    if (!course.IsOneAreaCourse && course.GetAreaCount() > 1)
                     {
                         var glDestHashes = course.GetGlobalLinks().GetDestHashesFromSrc(mSelectedActor.mHash);
 
@@ -3438,7 +3405,7 @@ namespace Fushigi.ui.widgets
                 }
             }
 
-            if (!Course.IsWorldMap)
+            if (!course.IsWorldMap)
             {
                 // Simultaneous Groups
                 if (ImGui.CollapsingHeader("Actor to Simultaneous Group Links"))

@@ -69,8 +69,6 @@ namespace Fushigi.gl.Bfres.AreaData
             Lightmaps.Add("AshibaSpcLightMap", new AglLightmap(gl));
 
             ReloadPalette(gl, envPalette);
-
-
         }
 
         private float ratio = 0;
@@ -188,8 +186,16 @@ namespace Fushigi.gl.Bfres.AreaData
             return Lightmaps.Values.FirstOrDefault();
         }
 
+        private int waitFrame = 0;
+
         public void UpdateBackground(GL gl, Camera camera)
         {
+            if (waitFrame < 2)
+            {
+                waitFrame++;
+                ReloadPalette(gl, EnvPalette);
+            }
+
             UpdatePalette(gl);
             GsysShaderRender.GsysResources.UserTexture1 = VRSkybox.SkyTexture;
         }

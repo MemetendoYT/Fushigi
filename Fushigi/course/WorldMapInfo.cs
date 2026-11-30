@@ -1,6 +1,7 @@
 ﻿using Fushigi.Byml;
 using Fushigi.Byml.Serializer;
 using Fushigi.rstb;
+using Fushigi.ui.widgets;
 using Fushigi.util;
 using System;
 using System.Collections.Generic;
@@ -44,10 +45,10 @@ namespace Fushigi.course
         public List<GateTable> Gates { get; set; }
 
 
-        public WorldMapInfo(string name)
+        public WorldMapInfo(string name, Course course)
         {
 
-            if (!Course.IsWorldMap)
+            if (!course.IsWorldMap)
                 return; 
 
             var courseFilePath = FileUtil.FindContentPath(Path.Combine("Stage", "WorldMapInfo", $"{name}.game__stage__WorldMapInfo.bgyml"));

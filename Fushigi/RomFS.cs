@@ -239,7 +239,7 @@ namespace Fushigi
 
                 byte[] fileBytes = FileUtil.DecompressFile(path);
                 var bntx = new BntxFile(new MemoryStream(fileBytes));
-                var render = new BfresTextureRender(gl, bntx.Textures[0]);
+                var render = new BfresTextureRender(gl, bntx.Textures[0], false);
 
                 sCourseEntries[world].courseEntries![course].thumbnail = render;
             }

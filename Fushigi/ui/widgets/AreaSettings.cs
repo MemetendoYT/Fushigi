@@ -15,47 +15,42 @@ namespace Fushigi.ui.widgets
             ImGui.SetNextWindowSize(new Vector2(500 * MainWindow.dpiScale, 500 * MainWindow.dpiScale), ImGuiCond.Once);
 
             // Window
-            if (ImGui.Begin("Area Settings", ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoCollapse))
+            if (ImGui.Begin("Area Settings", ref continueDisplay, ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoCollapse))
             {
+                              
+                //    //  from Transition palettes
+                //    var transPal = areaParam.EnvPaletteSetting.TransPaletteList;
+                //    if (transPal != null)
+                //    {
+                //        for (int i = 0; i < transPal.Count; i++)
+                //            if (transPal[i] == "") transPal.Remove(transPal[i]);
 
-                // Close Button
-                if (ImGui.Button("Close"))
-                {
-                    continueDisplay = false;
+                //        if (transPal.Count == 0) transPal = null;
+                //    }
+                //    areaParam.EnvPaletteSetting.TransPaletteList = transPal;
 
-                    //  from Transition palettes
-                    var transPal = areaParam.EnvPaletteSetting.TransPaletteList;
-                    if (transPal != null)
-                    {
-                        for (int i = 0; i < transPal.Count; i++)
-                            if (transPal[i] == "") transPal.Remove(transPal[i]);
+                //    //  from Wonder palettes
+                //    var wonderPal = areaParam.EnvPaletteSetting.WonderPaletteList;
+                //    if (wonderPal != null)
+                //    {
+                //        for (int i = 0; i < wonderPal.Count; i++)
+                //            if (wonderPal[i] == "") wonderPal.Remove(wonderPal[i]);
 
-                        if (transPal.Count == 0) transPal = null;
-                    }
-                    areaParam.EnvPaletteSetting.TransPaletteList = transPal;
+                //        if (wonderPal.Count == 0) wonderPal = null;
+                //    }
+                //    areaParam.EnvPaletteSetting.WonderPaletteList = wonderPal;
 
-                    //  from Wonder palettes
-                    var wonderPal = areaParam.EnvPaletteSetting.WonderPaletteList;
-                    if (wonderPal != null)
-                    {
-                        for (int i = 0; i < wonderPal.Count; i++)
-                            if (wonderPal[i] == "") wonderPal.Remove(wonderPal[i]);
+                //    //  from Event palettes
+                //    var eventPal = areaParam.EnvPaletteSetting.EventPaletteList;
+                //    if (eventPal != null)
+                //    {
+                //        for (int i = 0; i < eventPal.Count; i++)
+                //            if (eventPal[i] == "") eventPal.Remove(eventPal[i]);
 
-                        if (wonderPal.Count == 0) wonderPal = null;
-                    }
-                    areaParam.EnvPaletteSetting.WonderPaletteList = wonderPal;
-
-                    //  from Event palettes
-                    var eventPal = areaParam.EnvPaletteSetting.EventPaletteList;
-                    if (eventPal != null)
-                    {
-                        for (int i = 0; i < eventPal.Count; i++)
-                            if (eventPal[i] == "") eventPal.Remove(eventPal[i]);
-
-                        if (eventPal.Count == 0) eventPal = null;
-                    }
-                    areaParam.EnvPaletteSetting.EventPaletteList = eventPal;
-                }
+                //        if (eventPal.Count == 0) eventPal = null;
+                //    }
+                //    areaParam.EnvPaletteSetting.EventPaletteList = eventPal;
+                //}
 
                 // Setting Tabs
                 if (ImGui.BeginTabBar("AreaSettingsTypes", ImGuiTabBarFlags.None))

@@ -11,13 +11,11 @@ using Fushigi.ui.SceneObjects.bgunit;
 using Fushigi.ui.undo;
 using Fushigi.util;
 using ImGuiNET;
-using Microsoft.Msagl.Layout.LargeGraphLayout;
 using Silk.NET.OpenGL;
 using System.Data;
 using System.Drawing;
 using System.Numerics;
 using static Fushigi.course.CourseUnit;
-
 
 namespace Fushigi.ui.widgets
 {
@@ -39,7 +37,6 @@ namespace Fushigi.ui.widgets
         public readonly CourseArea mArea = area;
         private readonly CourseAreaEditContext mEditContext = areaScene.EditContext;
         private LevelViewportWM mWorldMapVP = new LevelViewportWM();
-        private Sprites sprite = new Sprites(gl);
         public Vector2 mSize = Vector2.Zero;
         public Vector2 mTopLeft = Vector2.Zero;
         public Vector2 vpMin;
@@ -58,7 +55,6 @@ namespace Fushigi.ui.widgets
         bool deleteContext = false;
         public static CourseScene _courseScene;
         public void PreventFurtherRendering() => mIsNoMoreRendering = true;
-
         public bool dragRelease;
         List<object> newSelection = new();
         public List<CourseActor> BgUnits = new();
@@ -73,6 +69,7 @@ namespace Fushigi.ui.widgets
         public HDRScreenBuffer HDRScreenBuffer = new HDRScreenBuffer();
         public TileBfresRender TileBfresRenderFieldA;
         public TileBfresRender TileBfresRenderFieldB;
+        private Plane2DRenderer BackgroundAreaQuad;
 
         public AreaResourceManager EnvironmentData = new AreaResourceManager(gl, area.mInitEnvPalette);
         private bool mIsNoMoreRendering = false;
@@ -110,8 +107,7 @@ namespace Fushigi.ui.widgets
             mObjectPickingRequest = null;
         public (string message, string layer, TaskCompletionSource<(Vector3? picked, KeyboardModifier modifiers)> promise)?
             mPositionPickingRequest = null;
-        public bool tileRebuild;
-        private bool hasInitialized;
+
         public KeyboardModifier modifiers;
         private Vector2 screenMin;
         private Vector2 screenMax;
@@ -147,7 +143,7 @@ namespace Fushigi.ui.widgets
             {
                 tokenSource.Cancel();
                 mPositionPickingRequest = null;
-                positionPickingRequest.promise.TrySetResult((null, KeyboardModifier.None)); 
+                positionPickingRequest.promise.TrySetResult((null, KeyboardModifier.None));
             }
         }
         #endregion
@@ -212,7 +208,7 @@ namespace Fushigi.ui.widgets
         public void isInMultiSelectBox(Vector2 pos, Transformable obj)
         {
             bool inBox = false;
-            if (!Course.IsWorldMap)
+            if (!_courseScene.course.IsWorldMap)
             {
                 inBox = pos.X > startPosWorld.X &&
                         pos.X < currentPosWorld.X &&
@@ -238,7 +234,7 @@ namespace Fushigi.ui.widgets
         }
 
         public void HandleCameraControls(double deltaSeconds)
-        { 
+        {
             isPanGesture = ImGui.IsMouseDragging(ImGuiMouseButton.Middle) && !ImGui.GetIO().KeyCtrl ||
                 (ImGui.IsMouseDragging(ImGuiMouseButton.Left) && ImGui.GetIO().KeyShift &&
                 mHoveredObject == null && !mEditContext.IsSelected(mHoveredObject) && !dragRelease);
@@ -255,8 +251,8 @@ namespace Fushigi.ui.widgets
 
                 if (!ImGui.GetIO().KeyCtrl)
                 {
-                    if(!CourseComment.draggingComment && !panOverride)
-                    Camera.Distance *= MathF.Pow(2, -ImGui.GetIO().MouseWheel / 10);
+                    if (!CourseComment.draggingComment && !panOverride)
+                        Camera.Distance *= MathF.Pow(2, -ImGui.GetIO().MouseWheel / 10);
                 }
                 else if (ImGui.IsMouseDragging(ImGuiMouseButton.Middle))
                 {
@@ -264,7 +260,7 @@ namespace Fushigi.ui.widgets
                     Camera.Distance *= MathF.Pow(2, delta.Y / 200f);
                 }
 
-                 // Default camera distance is 10, so speed is constant until 0.5 at 20
+                // Default camera distance is 10, so speed is constant until 0.5 at 20
                 const float baseCameraSpeed = 0.25f * 60;
                 const float scalingRate = 10.0f;
                 var zoomSpeedFactor = Math.Max(Camera.Distance / scalingRate, 1);
@@ -297,8 +293,7 @@ namespace Fushigi.ui.widgets
         // Handle Translation for all objects 
         public bool IsTransformableSelected()
         {
-            return mEditContext.IsAnySelected<Transformable>() ||
-                   mEditContext.IsAnySelected<DefaultShape>();
+            return mEditContext.IsAnySelected<Transformable>();
         }
         public void HandleTranslation(object obj, Vector3 StartingTrans, Vector3 CurrentTrans)
         {
@@ -308,19 +303,16 @@ namespace Fushigi.ui.widgets
                     foreach (Transformable transformable in mEditContext.GetSelectedObjects<Transformable>())
                     {
                         TransformObjects(transformable, StartingTrans, CurrentTrans);
-                        if(transformable is CourseRail.CourseRailPoint point && point.mIsCurve)
+                        if (transformable is CourseRail.CourseRailPoint point && point.mIsCurve)
                             TransformObjects(point.mControl, StartingTrans, CurrentTrans);
                     }
-                    break;
-                case DefaultShape:
-                    CollisionEditor.HandleShapeTranslation(StartingTrans, CurrentTrans, mEditContext);
                     break;
             }
         }
         public void TransformObjects(Transformable transformable, Vector3 StartingTrans, Vector3 CurrentTrans)
         {
             Vector3 relativePos = transformable.mStartingTrans - StartingTrans;
-            if (transformable is BGUnitRail.RailPoint unitRail) 
+            if (transformable is BGUnitRail.RailPoint unitRail)
             {
                 float newX = CurrentTrans.X + relativePos.X;
                 float newY = CurrentTrans.Y + relativePos.Y;
@@ -332,12 +324,12 @@ namespace Fushigi.ui.widgets
                 }
                 else
                 {
-                newX = MathF.Round(newX, MidpointRounding.AwayFromZero);
-                newY = MathF.Round(newY, MidpointRounding.AwayFromZero);
+                    newX = MathF.Round(newX, MidpointRounding.AwayFromZero);
+                    newY = MathF.Round(newY, MidpointRounding.AwayFromZero);
                 }
 
                 if (transformable.mTranslation.X != newX || transformable.mTranslation.Y != newY)
-                   BGUnitRailSceneObj.rebuildUnit(unitRail.mRail.mCourseUnit);       
+                    BGUnitRailSceneObj.rebuildUnit(unitRail.mRail.mCourseUnit);
 
                 transformable.mTranslation.X = newX;
                 transformable.mTranslation.Y = newY;
@@ -345,7 +337,7 @@ namespace Fushigi.ui.widgets
             else
             {
 
-                if(ImGui.GetIO().KeyAlt)
+                if (ImGui.GetIO().KeyAlt)
                 {
                     transformable.mTranslation.X = MathF.Round((CurrentTrans.X + relativePos.X) * 2, MidpointRounding.AwayFromZero) / 2;
                     transformable.mTranslation.Y = MathF.Round((CurrentTrans.Y + relativePos.Y) * 2, MidpointRounding.AwayFromZero) / 2;
@@ -356,14 +348,14 @@ namespace Fushigi.ui.widgets
                     transformable.mTranslation.Y = CurrentTrans.Y + relativePos.Y;
                 }
 
-                if (Course.IsWorldMap)
+                if (_courseScene.course.IsWorldMap)
                     transformable.mTranslation.Z = CurrentTrans.Z + relativePos.Z;
 
-                if(transformable is CourseActor actor)
+                if (transformable is CourseActor actor)
                 {
                     if (actor.mPackName.Contains("BgUnit"))
                         BGUnitRailSceneObj.rebuildTiles = true;
-                        
+
                 }
             }
         }
@@ -414,13 +406,13 @@ namespace Fushigi.ui.widgets
             {
                 posVec.X = MathF.Round(posVec.X * 2, MidpointRounding.AwayFromZero) / 2;
                 posVec.Y = MathF.Round(posVec.Y * 2, MidpointRounding.AwayFromZero) / 2;
-                if (Course.IsWorldMap || EditorMode.editMode == "Collision")
+                if (_courseScene.course.IsWorldMap)
                     posVec.Z = MathF.Round(posVec.Z * 2, MidpointRounding.AwayFromZero) / 2;
                 if (!ImGui.GetIO().KeyAlt)
                 {
                     posVec.X += startingTrans.X - MathF.Round(startingTrans.X * 2, MidpointRounding.AwayFromZero) / 2;
                     posVec.Y += startingTrans.Y - MathF.Round(startingTrans.Y * 2, MidpointRounding.AwayFromZero) / 2;
-                    if (Course.IsWorldMap || EditorMode.editMode == "Collision")
+                    if (_courseScene.course.IsWorldMap)
                         posVec.Z += startingTrans.Z - MathF.Round(startingTrans.Z * 2, MidpointRounding.AwayFromZero) / 2;
                 }
             }
@@ -457,20 +449,6 @@ namespace Fushigi.ui.widgets
                             point.mControl.mStartingTrans = point.mControl.mTranslation;
                         break;
                 }
-            }
-
-            foreach (DefaultShape shape in ctx.GetSelectedObjects<DefaultShape>())
-            {
-                if (shape is PolytopeVertex vertex)
-                    vertex.mStartingTrans = vertex.Center;
-                else if (shape is CapsulePoint point)
-                {
-                    var capsule = point.Parent;
-                    point.mStartingTrans = CollisionEditor.translatePoint(point.Center, capsule);
-                }
-                else
-                    shape.mStartingTrans = shape.Center;
-
             }
 
             BGUnitRail.RailPoint.selectRailPoints(ctx);
@@ -622,12 +600,77 @@ namespace Fushigi.ui.widgets
             if (IsViewportHovered || IsViewportActive)
                 InteractionWithFocus(modifiers);
         }
+
+        public void RenderTiles(Camera camera)
+        {
+            if (!ActorVisibility.HiddenAll.Contains("Terrain_model"))
+            {
+                //TODO put this somewhere else and maybe cache this
+                TileBfresRender CreateTileRendererForSkin(SkinDivision division, string skinName)
+                {
+
+                    Console.WriteLine($"Tile skin '{skinName}': " +
+    $"FullHit={CourseScene.SkinTable.GetPackName(skinName, "FullHit")} " +
+    $"HalfHit={CourseScene.SkinTable.GetPackName(skinName, "HalfHit")} " +
+    $"NoHit={CourseScene.SkinTable.GetPackName(skinName, "NoHit")} " +
+    $"Bridge={CourseScene.SkinTable.GetPackName(skinName, "Bridge")}");
+
+                    var render = new TileBfresRender(gl,
+                        new TileBfresRender.UnitPackNames(
+                            FullHit: CourseScene.SkinTable.GetPackName(skinName, "FullHit"),
+                            HalfHit: CourseScene.SkinTable.GetPackName(skinName, "HalfHit"),
+                            NoHit: CourseScene.SkinTable.GetPackName(skinName, "NoHit"),
+                            Bridge: CourseScene.SkinTable.GetPackName(skinName, "Bridge")
+                        ), division);
+
+                    render.Load(this.mArea.mUnitHolder);
+                    return render;
+                }
+
+                if (updateSkinA)
+                {
+                    TileBfresRenderFieldA = null;
+                    updateSkinA = false;
+                }
+
+                if (updateSkinB)
+                {
+                    TileBfresRenderFieldB = null;
+                    updateSkinB = false;
+                }
+
+                if (TileBfresRenderFieldA == null && !string.IsNullOrEmpty((string)mArea.mAreaParams.SkinParam.FieldA))
+                {
+                    TileBfresRenderFieldA = CreateTileRendererForSkin(SkinDivision.FieldA, (string)mArea.mAreaParams.SkinParam.FieldA);
+                }
+                if (TileBfresRenderFieldB == null && !string.IsNullOrEmpty((string)mArea.mAreaParams.SkinParam.FieldB))
+                {
+                    TileBfresRenderFieldB = CreateTileRendererForSkin(SkinDivision.FieldB, (string)mArea.mAreaParams.SkinParam.FieldB);
+                }
+
+
+                if (BGUnitRailSceneObj.rebuildTiles)
+                {
+                    if (TileBfresRenderFieldA is not null)
+                        TileBfresRenderFieldA.DoLoad(this.mArea.mUnitHolder, this.BgUnits);
+
+                    if (TileBfresRenderFieldB is not null)
+                        TileBfresRenderFieldB.DoLoad(this.mArea.mUnitHolder, this.BgUnits);
+
+                    BGUnitRailSceneObj.rebuildTiles = false;
+                }
+                TileBfresRenderFieldA?.Render(gl, camera);
+                TileBfresRenderFieldB?.Render(gl, camera);
+            }
+        }
+
         public void DrawScene3D(Vector2 size, IDictionary<string, bool> layersVisibility)
         {
             if (mIsNoMoreRendering)
                 goto SKIP_RENDERING; //sue me // ok
 
-            if(layersVisibility != null)
+            GsysShaderRender.GsysResources.ClearEnvironmentCache();
+            if (layersVisibility != null)
                 mLayersVisibility = layersVisibility;
 
             if (Framebuffer == null)
@@ -666,71 +709,7 @@ namespace Fushigi.ui.widgets
             //Start drawing the scene. Bfres draw upside down so flip the viewport clip
             gl.ClipControl(ClipControlOrigin.UpperLeft, ClipControlDepth.ZeroToOne);
 
-            if (EditorMode.editMode != "Collision")
-            {
-                if (!ActorVisibility.HiddenAll.Contains("BgUnits_model"))
-                {
-                    //TODO put this somewhere else and maybe cache this
-                    TileBfresRender CreateTileRendererForSkin(SkinDivision division, string skinName)
-                    {
-                        var render = new TileBfresRender(gl,
-                            new TileBfresRender.UnitPackNames(
-                                FullHit: CourseScene.SkinTable.GetPackName(skinName, "FullHit"),
-                                HalfHit: CourseScene.SkinTable.GetPackName(skinName, "HalfHit"),
-                                NoHit: CourseScene.SkinTable.GetPackName(skinName, "NoHit"),
-                                Bridge: CourseScene.SkinTable.GetPackName(skinName, "Bridge")
-                            ), division);
-
-                        render.Load(this.mArea.mUnitHolder);
-                        return render;
-                    }
-
-
-                    if (updateSkinA)
-                    {
-                        TileBfresRenderFieldA = null;
-                        //BfresCache.Clear();
-                        updateSkinA = false;
-                    }
-                
-                    if(updateSkinB)
-                    {
-                        TileBfresRenderFieldB = null;
-                        //BfresCache.Clear();
-                        updateSkinB = false;
-                    }
-
-                    if (TileBfresRenderFieldA == null && !string.IsNullOrEmpty((string)mArea.mAreaParams.SkinParam.FieldA))
-                    {
-                        TileBfresRenderFieldA = CreateTileRendererForSkin(SkinDivision.FieldA, (string)mArea.mAreaParams.SkinParam.FieldA);
-                    }
-                    if (TileBfresRenderFieldB == null && !string.IsNullOrEmpty((string)mArea.mAreaParams.SkinParam.FieldB))
-                    {
-                        TileBfresRenderFieldB = CreateTileRendererForSkin(SkinDivision.FieldB, (string)mArea.mAreaParams.SkinParam.FieldB);
-                    }
-
-                    if (!hasInitialized)
-                {
-                    tileRebuild = true;
-                    hasInitialized = true;
-                }
-
-                if (BGUnitRailSceneObj.rebuildTiles)
-                {
-                    if (TileBfresRenderFieldA is not null)            
-                        TileBfresRenderFieldA.DoLoad(this.mArea.mUnitHolder, this.BgUnits);
-
-                    if (TileBfresRenderFieldB is not null)
-                        TileBfresRenderFieldB.DoLoad(this.mArea.mUnitHolder, this.BgUnits);
-
-                        BGUnitRailSceneObj.rebuildTiles = false;
-                }
-
-
-                TileBfresRenderFieldA?.Render(gl, this.Camera);
-                TileBfresRenderFieldB?.Render(gl, this.Camera);
-            }
-
+            RenderTiles(this.Camera);
             //Display skybox
             EnvironmentData.RenderSky(gl, this.Camera);
 
@@ -738,46 +717,42 @@ namespace Fushigi.ui.widgets
             // So they are ordered by depth for rendering.
             if (layersVisibility != null)
             {
-                    foreach (var actor in this.mArea.GetSortedActors())
+                foreach (var actor in this.mArea.GetSortedActors())
+                {
+                    if (actor.mActorPack == null || (mLayersVisibility.ContainsKey(actor.mLayer) && !mLayersVisibility[actor.mLayer]))
+                        continue;
+
+                    if (!HiddenModels.Contains(actor.mType.ToString()) && !actor.isHidden)
                     {
-                        if (actor.mActorPack == null || (mLayersVisibility.ContainsKey(actor.mLayer) && !mLayersVisibility[actor.mLayer]) ||
-                        !actor.wonderVisible)
-                            continue;
 
-                        if (!HiddenModels.Contains(actor.mType.ToString()) && !actor.isHidden)
+
+                        RenderActor(actor, actor.mActorPack.ModelInfoRef);
+                        RenderActor(actor, actor.mActorPack.DrawArrayModelInfoRef);
+
+                        if (actor.mPackName == "BackgroundAreaLocator" && actor.backgroundActor != null)
                         {
-                            RenderActor(actor, actor.mActorPack.ModelInfoRef);
-                            RenderActor(actor, actor.mActorPack.DrawArrayModelInfoRef);
+                            var fb = actor.backgroundViewport.DrawBackgroundAreaScene3D(actor, actor.backgroundActor);
+                            GsysShaderRender.GsysResources.UpdateViewport(this.Camera);
 
-                            if (actor.mPackName == "BackgroundAreaLocator" && actor.backgroundActor != null)
-                            {
-                                var fb = actor.backgroundViewport.DrawBackgroundAreaScene3D(actor, actor.backgroundActor);
-                                GsysShaderRender.GsysResources.UpdateViewport(this.Camera);
-                                Framebuffer.Bind();
-                                gl.Viewport(0, 0, Framebuffer.Width, Framebuffer.Height);
-                                gl.ClipControl(ClipControlOrigin.UpperLeft, ClipControlDepth.ZeroToOne);
+                            Framebuffer.Bind();
+                            gl.Viewport(0, 0, Framebuffer.Width, Framebuffer.Height);
+                            gl.ClipControl(ClipControlOrigin.UpperLeft, ClipControlDepth.ZeroToOne);
 
-                                RenderBackgroundAreaLocator(actor, fb);
-                                continue;
-                            }
-
-                            if (actor.mPackName.Contains("BgUnit") && !BgUnits.Contains(actor))
-                            {
-                                BgUnits.Add(actor);
-                            }
-
+                            RenderBackgroundAreaLocator(actor, fb);
+                            continue;
                         }
+
+                        if (actor.mPackName.Contains("BgUnit") && !BgUnits.Contains(actor))
+                        {
+                            BgUnits.Add(actor);
+                        }
+
                     }
                 }
             }
-            else if(EditorMode.editMode == "Collision" || EditorMode.editMode == "ShaderEditor")
-            {
-                RenderActor(CollisionEditor.CollisionActor, CollisionEditor.CollisionActor.mActorPack.ModelInfoRef);
-                RenderActor(CollisionEditor.CollisionActor, CollisionEditor.CollisionActor.mActorPack.DrawArrayModelInfoRef);
 
-            }
             //Reset back to defaults
-                gl.ClipControl(ClipControlOrigin.LowerLeft, ClipControlDepth.ZeroToOne);
+            gl.ClipControl(ClipControlOrigin.LowerLeft, ClipControlDepth.ZeroToOne);
 
             Framebuffer.Unbind();
 
@@ -786,7 +761,7 @@ namespace Fushigi.ui.widgets
 
             Framebuffer.Unbind();
 
-            SKIP_RENDERING:
+        SKIP_RENDERING:
             //Draw framebuffer
             ImGui.SetCursorScreenPos(mTopLeft);
             ImGui.Image((IntPtr)HDRScreenBuffer.GetOutput().ID, new Vector2(size.X, size.Y));
@@ -794,12 +769,25 @@ namespace Fushigi.ui.widgets
             ImGui.SetNextItemAllowOverlap();
         }
 
-        private Plane2DRenderer _bgQuad;
+        public static void RenderFluid(CourseActor actor)
+        {
+            string modelName = null;
 
+            if (actor.mPackName.Contains("AreaSand") || actor.mPackName.Contains("ObjectSand"))
+                modelName = "SystemSandDefault";
+
+            if (modelName == null || actor.mActorPack == null)
+                return;
+
+            var modelInfo = new ModelInfo();
+            modelInfo.mModelName = modelName;
+            modelInfo.mFilePath = modelName;
+            actor.mActorPack.ModelInfoRef = modelInfo;
+        }
         private void RenderBackgroundAreaLocator(CourseActor actor, GLFramebuffer fb)
         {
             var transMat = Matrix4x4.CreateTranslation(actor.mTranslation);
-            var scaleMat = Matrix4x4.CreateScale(actor.mScale * 0.5f);
+            var scaleMat = Matrix4x4.CreateScale(actor.mScale);
             var rotMat = Matrix4x4.CreateRotationX(actor.mRotation.X) *
                          Matrix4x4.CreateRotationY(actor.mRotation.Y) *
                          Matrix4x4.CreateRotationZ(actor.mRotation.Z);
@@ -819,14 +807,13 @@ namespace Fushigi.ui.widgets
             gl.Enable(EnableCap.Blend);
             gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
 
-            if (_bgQuad == null)
-                _bgQuad = new Plane2DRenderer(gl, 1f);
+            if (BackgroundAreaQuad == null)
+                BackgroundAreaQuad = new Plane2DRenderer(gl, 1f);
 
-            _bgQuad.Draw(shader);
+            BackgroundAreaQuad.Draw(shader);
 
             gl.Disable(EnableCap.Blend);
         }
-
 
         public void ProcessModifiers()
         {
@@ -841,14 +828,18 @@ namespace Fushigi.ui.widgets
 
         }
 
-
-        private static readonly Vector2 PortalResolution = new Vector2(2048, 2048);
+        private static readonly Vector2 PortalResolution = new Vector2(100, 100);
         private Dictionary<ulong, GLFramebuffer> mPortalFramebuffers = new();
         public GLFramebuffer DrawBackgroundAreaScene3D(CourseActor actor, CourseActor cameraActor)
         {
-            var size = PortalResolution;
+            // Cap resolution of the background area texture
+            var size = new Vector2(
+                MathF.Min(PortalResolution.X * cameraActor.mScale.X, 4096),
+                MathF.Min(PortalResolution.Y * cameraActor.mScale.Y, 4096));
+
             var target = cameraActor.mTranslation;
             target.Y = cameraActor.mTranslation.Y + (cameraActor.mScale.Y / 2);
+
             var fixedCamera = new Camera
             {
                 Width = cameraActor.mScale.X,
@@ -861,9 +852,7 @@ namespace Fushigi.ui.widgets
 
             fixedCamera.UpdateMatrices();
 
-            // Swap in the fixed camera for this actor's draw calls
             GsysShaderRender.GsysResources.UpdateViewport(fixedCamera);
-
 
             if (!mPortalFramebuffers.TryGetValue(actor.mHash, out var fb) || fb == null)
             {
@@ -882,7 +871,7 @@ namespace Fushigi.ui.widgets
 
             foreach (var bgActor in mArea.GetSortedActors())
             {
-                if (bgActor.mActorPack == null || !bgActor.wonderVisible)
+                if (bgActor.mActorPack == null)
                     continue;
 
                 if (bgActor.mPackName == "BackgroundAreaLocator")
@@ -890,71 +879,12 @@ namespace Fushigi.ui.widgets
 
                 if (!HiddenModels.Contains(bgActor.mType.ToString()))
                 {
-                    RenderActor2(bgActor, bgActor.mActorPack.ModelInfoRef, fixedCamera);
-                    RenderActor2(bgActor, bgActor.mActorPack.DrawArrayModelInfoRef, fixedCamera);
+                    RenderActor(bgActor, bgActor.mActorPack.ModelInfoRef, fixedCamera);
+                    RenderActor(bgActor, bgActor.mActorPack.DrawArrayModelInfoRef, fixedCamera);
                 }
             }
 
-            TileBfresRender CreateTileRendererForSkin(SkinDivision division, string skinName)
-            {
-                var render = new TileBfresRender(gl,
-                    new TileBfresRender.UnitPackNames(
-                        FullHit: CourseScene.SkinTable.GetPackName(skinName, "FullHit"),
-                        HalfHit: CourseScene.SkinTable.GetPackName(skinName, "HalfHit"),
-                        NoHit: CourseScene.SkinTable.GetPackName(skinName, "NoHit"),
-                        Bridge: CourseScene.SkinTable.GetPackName(skinName, "Bridge")
-                    ), division);
-
-                render.Load(this.mArea.mUnitHolder);
-                return render;
-            }
-            var skin = mArea.mAreaParams.SkinParam;
-
-            if (updateSkinA)
-            {
-                TileBfresRenderFieldA = null;
-                //BfresCache.Clear();
-                updateSkinA = false;
-            }
-
-            if (updateSkinB)
-            {
-                TileBfresRenderFieldB = null;
-                //BfresCache.Clear();
-                updateSkinB = false;
-            }
-
-            if (TileBfresRenderFieldA == null && !string.IsNullOrEmpty((string)mArea.mAreaParams.SkinParam.FieldA))
-            {
-                TileBfresRenderFieldA = CreateTileRendererForSkin(SkinDivision.FieldA, (string)mArea.mAreaParams.SkinParam.FieldA);
-            }
-            if (TileBfresRenderFieldB == null && !string.IsNullOrEmpty((string)mArea.mAreaParams.SkinParam.FieldB))
-            {
-                TileBfresRenderFieldB = CreateTileRendererForSkin(SkinDivision.FieldB, (string)mArea.mAreaParams.SkinParam.FieldB);
-            }
-
-            if (!hasInitialized)
-            {
-                tileRebuild = true;
-                hasInitialized = true;
-            }
-
-            if (BGUnitRailSceneObj.rebuildTiles)
-            {
-                Console.WriteLine("running");
-                if (TileBfresRenderFieldA is not null)
-                    TileBfresRenderFieldA.DoLoad(this.mArea.mUnitHolder, this.BgUnits);
-
-                if (TileBfresRenderFieldB is not null)
-                    TileBfresRenderFieldB.DoLoad(this.mArea.mUnitHolder, this.BgUnits);
-
-                BGUnitRailSceneObj.rebuildTiles = false;
-            }
-
-
-            TileBfresRenderFieldA?.Render(gl, this.Camera);
-            TileBfresRenderFieldB?.Render(gl, this.Camera);
-
+            RenderTiles(fixedCamera);
 
             gl.ClipControl(ClipControlOrigin.LowerLeft, ClipControlDepth.ZeroToOne);
             fb.Unbind();
@@ -962,22 +892,16 @@ namespace Fushigi.ui.widgets
             return fb;
         }
 
-        private void RenderActor(CourseActor actor, ModelInfo modelInfo)
+        private void RenderActor(CourseActor actor, ModelInfo modelInfo, Camera camera = null)
         {
+            if (camera == null)
+                camera = this.Camera;
 
             if (modelInfo == null || modelInfo.mFilePath == null)
             {
-                if (actor.mPackName.Contains("LavaBox"))
-                {
-                    modelInfo = new ModelInfo();
-                    modelInfo.mModelName = "SystemCommonLava";
-                    modelInfo.mFilePath = "SystemCommonLava";
-                    //Lava(actor);
-                }
-                else
-                    return;
+                RenderFluid(actor);
+                return;
             }
-
             string skin = (string)mArea.mAreaParams.SkinParam.Object ?? "";
             if (actor.mActorPack.ModelSkin != null && actor.mActorPack.ModelSkin.Models.TryGetValue(skin, out var skinModel))
                 modelInfo = skinModel;
@@ -1026,14 +950,6 @@ namespace Fushigi.ui.widgets
                 render.SetAnim(animSource.MaterialAnims.GetValueOrDefault(ShaderParamAnm), (int)actor.mActorParameters[bbKey]);
             }
 
-            //string bbKey = modelInfo.ModelVariationAnims?.FirstOrDefault()?.BBKey;
-            //if (actor.mActorParameters.ContainsKey(bbKey) && actor.mActorPack.ModelSkin != null)
-            //{
-            //    if (!actor.mActorPack.ModelSkin.Anims.TryGetValue(skin, out var ShaderParamAnm))
-            //        ShaderParamAnm = "PatternColor";
-
-            //    render.SetAnim(render.MaterialAnims.GetValueOrDefault(ShaderParamAnm), (int)actor.mActorParameters[bbKey]);
-            //}
             var model = render.Models[modelName];
 
             if (actor.mActorPack.ModelExpandParamRef != null)
@@ -1043,6 +959,7 @@ namespace Fushigi.ui.widgets
 
                 //TODO SubModels
             }
+
             //switch for drawing models with different methods easier
             if (actor.mActorPack.DrainPipeRef != null && actor.mActorPack.DrainPipeRef.ModelKeyTop != null &&
             actor.mActorPack.DrainPipeRef.ModelKeyMiddle != null)
@@ -1063,102 +980,6 @@ namespace Fushigi.ui.widgets
 
                 foreach (var mesh in render.Models[modelInfo.SubModels[0].FmdbName].Meshes)
                     mesh.MaterialRender.SetParam("tex_srt0", new ShaderParam.TexSrt { Scaling = new Vector2(1, actor.mScale.Y - 1) });
-
-                model.Render(gl, render, KeyMats[modelInfo.SearchModelKey], this.Camera);
-                if ((modelInfo.SubModels?.Count ?? 0) != 0)
-                    render.Models[modelInfo.SubModels[0].FmdbName].Render(gl, render, KeyMats[modelInfo.SubModels[0].SearchModelKey], this.Camera);
-            }
-            else
-            {
-                if (modelInfo.IsUseTilingMode)
-                {
-                    for (int y = 0; y < actor.mScale.Y; y++)
-                    {
-                        for (int x = 0; x < actor.mScale.X; x++)
-                        {
-                            model.Render(gl, render,
-                                Matrix4x4.CreateTranslation(
-                                    -actor.mScale.X / 2 + x + 0.5f,
-                                    -actor.mScale.Y / 2 + y + 0.5f,
-                                    0)
-                                * rotMat * transMat,
-                            this.Camera);
-                        }
-                    }
-                }
-                else
-                    model.Render(gl, render, mat, this.Camera, actor.mPackName);
-
-            }
-        }
-
-        private Camera _staticCamera;
-        static string GetThemeAnim(string appearance)
-        {
-            if (string.IsNullOrEmpty(appearance)) return null;
-            if (appearance == "SavannaChitei") return "Nettai";
-            if (appearance.Contains("Senkan")) return "KoopaSenkan";
-            if (appearance.Contains("Toride")) return "Toride";
-            foreach (var t in new[] { "Kin", "Nettai", "Sabaku", "Wa", "Yama" })
-                if (appearance.StartsWith(t)) return t;
-            return null;
-        }
-
-        private void RenderActor2(CourseActor actor, ModelInfo modelInfo, Camera camera)
-        {
-           
-            if (modelInfo == null || modelInfo.mFilePath == null)
-                return;
-
-            var resourceName = modelInfo.mFilePath;
-            var modelName = modelInfo.mModelName;
-
-            var render = BfresCache.Load(gl, resourceName);
-
-            if (render == null || !render.Models.TryGetValue(modelName, out BfresRender.BfresModel? value))
-                return;
-
-            var transMat = Matrix4x4.CreateTranslation(actor.mTranslation);
-            var scaleMat = Matrix4x4.CreateScale(actor.mScale);
-            var rotMat = Matrix4x4.CreateRotationX(actor.mRotation.X) *
-                    Matrix4x4.CreateRotationY(actor.mRotation.Y) *
-                    Matrix4x4.CreateRotationZ(actor.mRotation.Z);
-
-            var debugSMat = Matrix4x4.CreateScale(modelInfo.mModelScale != default ? modelInfo.mModelScale : Vector3.One);
-
-            var mat = debugSMat * scaleMat * rotMat * transMat;
-
-            //if(actor.mPackName.StartsWith("DV") || actor.mPackName.StartsWith("Cloud"))
-            //DistantViewScrollManager.UpdateMatrix(actor.mLayer, ref mat);
-            DistantViewScrollManager.UpdateMatrix(actor.mLayer, ref mat);
-
-            var model = render.Models[modelName];
-
-            if (actor.mActorPack.ModelExpandParamRef != null)
-            {
-                ActorModelExpand(actor, model);
-                ActorModelExpand(actor, model, "Main"); //yeah idk either
-
-                //TODO SubModels
-            }
-            //switch for drawing models with different methods easier
-            if (actor.mActorPack.DrainPipeRef != null && actor.mActorPack.DrainPipeRef.ModelKeyTop != null &&
-            actor.mActorPack.DrainPipeRef.ModelKeyMiddle != null)
-            {
-                var drainRef = actor.mActorPack.DrainPipeRef;
-                var calc = actor.mActorPack.ShapeParams.mCalc;
-                var KeyMats = new Dictionary<string, Matrix4x4>{
-                    {drainRef.ModelKeyTop ?? "Top", debugSMat *
-                        Matrix4x4.CreateScale(actor.mScale.X, actor.mScale.X, actor.mScale.Z) *
-                        Matrix4x4.CreateTranslation(0, (actor.mScale.Y-actor.mScale.X)*(calc.mMax.Y-calc.mMin.Y), 0) *
-                        rotMat *
-                        transMat},
-
-
-                    {drainRef.ModelKeyMiddle ?? "Middle", debugSMat *
-                        Matrix4x4.CreateScale(actor.mScale.X, (actor.mScale.Y-1)*2, actor.mScale.Z) *
-                        rotMat *
-                        transMat}};
 
                 model.Render(gl, render, KeyMats[modelInfo.SearchModelKey], camera);
                 if ((modelInfo.SubModels?.Count ?? 0) != 0)
@@ -1184,10 +1005,31 @@ namespace Fushigi.ui.widgets
                 }
                 else
                 {
-                    model.Render(gl, render, mat, camera, actor.mPackName);
+                    if (actor.mPackName.Contains("Sand"))
+                    {
+                        var pos = Matrix4x4.CreateTranslation(actor.mTranslation + new Vector3(0, actor.mScale.Y / 2, 0));
+
+                        foreach (var mesh in model.Meshes)
+                            mesh.IsVisible = !mesh.MaterialRender.Name.Contains("TopMat");
+                        model.Render(gl, render, Matrix4x4.CreateScale(actor.mScale) * pos, camera, actor.mPackName);
+
+                        var topMatPos = new Vector3(actor.mTranslation.X, actor.mTranslation.Y - 1, actor.mTranslation.Z);
+                        var topPos = Matrix4x4.CreateTranslation(topMatPos + new Vector3(0, actor.mScale.Y / 2, 0));
+                        foreach (var mesh in model.Meshes)
+                            mesh.IsVisible = mesh.MaterialRender.Name.Contains("TopMat");
+                        model.Render(gl, render, Matrix4x4.CreateScale(actor.mScale.X, 1, actor.mScale.Z) * topPos, camera, actor.mPackName);
+
+                        foreach (var mesh in model.Meshes)
+                            mesh.IsVisible = true;
+                    }
+                    else
+                    {
+                        model.Render(gl, render, mat, camera, actor.mPackName);
+                    }
                 }
             }
         }
+
         public Vector2 ExpandCalcTypes(string type, Vector2 actScale)
         {
             var result = type switch
@@ -1215,46 +1057,7 @@ namespace Fushigi.ui.widgets
             return result;
         }
 
-        //public static void Lava(CourseActor actor)
-        //{
-        //    actor.mActorPack.ModelExpandParamRef = new();
-        //    var param = actor.mActorPack.ModelExpandParamRef;
 
-        //    param.Settings = new List<ModelExpandParamSettings>
-        //    {
-        //        new ModelExpandParamSettings
-        //        {
-        //            mModelKeyName = "",
-        //            mMinScale = new Vector2(1.0f, 1.0f),
-        //            mBoneSetting = new()
-        //            {
-        //                BoneInfoList = new()
-        //                {
-        //                    new()
-        //                    {
-        //                        mBoneName = "JointRoot",
-        //                        mCalcType = "ActorScaleDiv4",
-        //                        mIsCustomCalc = true,
-        //                        mCustomCalc = new() { A = 0.0f, B = 4.0f },
-        //                        mScalingType = "XYAxis"
-        //                    }
-        //                }
-        //            },
-        //            mMatSetting = new()
-        //            {
-        //                MatInfoList = new()
-        //                {
-        //                    new()
-        //                    {
-        //                        mMatNameSuffix = "BoxWallMat",
-        //                        mCalcType = "ActorScaleMinus2",
-        //                        mScalingType = "XYAxis"
-        //                    }
-        //                }
-        //            }
-        //        }
-        //    };
-        //}
         private void ActorModelExpand(CourseActor actor, BfresRender.BfresModel model, string modelKeyName = "")
         {
             //Model Expand Param
@@ -1335,7 +1138,7 @@ namespace Fushigi.ui.widgets
 
                 boneScaleLookup[boneParam.mBoneName] = new Vector3(boneScale, 1);
             }
-            
+
 
             var rootMatrix = Matrix4x4.CreateScale(
                 1 / actor.mScale.X,
@@ -1392,7 +1195,7 @@ namespace Fushigi.ui.widgets
             }
         }
 
-   
+
         private void DrawRail(BGUnitRail rail, bool isBelt)
         {
             if (!rail.Visible)
@@ -1409,10 +1212,10 @@ namespace Fushigi.ui.widgets
             foreach (var point in rail.Points)
                 BGUnitRailSceneObj.DrawBGUnitPoints(mEditContext, this, mDrawList, point);
         }
+
         public void DrawOverlay()
         {
             var drawList = ImGui.GetWindowDrawList();
-
             Vector2 padding = new Vector2(16, 20);
             Vector2 pos = vpMin + padding;
 
@@ -1425,8 +1228,7 @@ namespace Fushigi.ui.widgets
             string text =
                 $"X: {Math.Round(world.X, 3)}\n" +
                 $"Y: {Math.Round(world.Y, 3)}\n";
-
-            if (Course.IsWorldMap)
+            if (_courseScene.course.IsWorldMap)
                 text += $"Z: {Math.Round(world.Z, 3)}\n";
 
             text += $"FPS: {Math.Round(fps)}";
@@ -1461,7 +1263,8 @@ namespace Fushigi.ui.widgets
 
             if (is_vertical)
             {
-                if (camUp.Z > -0.9 && camUp.Z < 0.9) {
+                if (camUp.Z > -0.9 && camUp.Z < 0.9)
+                {
                     if (minWorld.Y > maxWorld.Y)
                         (minWorld.Y, maxWorld.Y) = (maxWorld.Y, minWorld.Y);
 
@@ -1471,10 +1274,10 @@ namespace Fushigi.ui.widgets
                 else
                 {
                     if (minWorld.Z > maxWorld.Z)
-                       (minWorld.Z, maxWorld.Z) = (maxWorld.Z, minWorld.Z);
+                        (minWorld.Z, maxWorld.Z) = (maxWorld.Z, minWorld.Z);
 
-                       min_value = minWorld.Z;
-                       max_value = maxWorld.Z;
+                    min_value = minWorld.Z;
+                    max_value = maxWorld.Z;
                 }
 
                 a = max.Y;
@@ -1487,7 +1290,7 @@ namespace Fushigi.ui.widgets
             }
             else
             {
-                if (camForward.X > -0.9 && camForward.X < 0.9) 
+                if (camForward.X > -0.9 && camForward.X < 0.9)
                 {
                     if (minWorld.X > maxWorld.X)
                         (minWorld.X, maxWorld.X) = (maxWorld.X, minWorld.X);
@@ -1503,14 +1306,14 @@ namespace Fushigi.ui.widgets
                     min_value = minWorld.Z;
                     max_value = maxWorld.Z;
                 }
-                    a = min.X;
-                    b = max.X;
+                a = min.X;
+                b = max.X;
 
-                    a0 = new Vector2(a, min.Y);
-                    a1 = new Vector2(a, max.Y);
-                    b0 = new Vector2(b, min.Y);
-                    b1 = new Vector2(b, max.Y);
-                
+                a0 = new Vector2(a, min.Y);
+                a1 = new Vector2(a, max.Y);
+                b0 = new Vector2(b, min.Y);
+                b1 = new Vector2(b, max.Y);
+
             }
 
 
@@ -1540,8 +1343,8 @@ namespace Fushigi.ui.widgets
         public void DrawAreaContent()
         {
             mHoveredObject = null;
-            if(!ActorVisibility.HiddenAll.Contains("BgUnits_tag"))
-            DrawBGUnits();
+            if (!ActorVisibility.HiddenAll.Contains("Terrain_tag"))
+                DrawBGUnits();
             CourseRail.DrawRails(this, mEditContext, mArea);
 
             cursor?.DrawCursor(this, mEditContext);
@@ -1549,12 +1352,10 @@ namespace Fushigi.ui.widgets
             if (!mMultiSelecting && mEditContext.IsSingleObjectSelected(out CourseComment? comment))
                 comment.DragComment(this, mEditContext);
 
-            if (!Course.IsWorldMap)
-            {
+            if (!_courseScene.course.IsWorldMap)
                 CourseActor.DrawActorCollision(this, mEditContext, mArea);
-            }
-                DrawMultiSelectBox();
-            
+            DrawMultiSelectBox();
+
         }
         #endregion
 
@@ -1608,7 +1409,7 @@ namespace Fushigi.ui.widgets
                 offset.X = MathF.Round(offset.X * 2) / 2;
                 offset.Y = MathF.Round(offset.Y * 2) / 2;
 
-                if(Course.IsWorldMap)
+                if (_courseScene.course.IsWorldMap)
                     offset.Z = MathF.Round(offset.Z * 2) / 2;
 
                 for (var i = 0; i < actors.Length; i++)
@@ -1625,7 +1426,7 @@ namespace Fushigi.ui.widgets
 
                     newActor.mTranslation = actor.mTranslation + offset;
 
-                    if(!Course.IsWorldMap)
+                    if (!_courseScene.course.IsWorldMap)
                         newActor.mTranslation.Z = actor.mTranslation.Z;
 
                     if (actor.mPackName == "DVBasePosLocator")
@@ -1657,8 +1458,8 @@ namespace Fushigi.ui.widgets
 
 
             mLayersVisibility[layer] = true;
-         
-    
+
+
             mEditContext.CommitAction(new PropertyFieldsSetUndo(
                 _courseScene,
                 [("mLayersVisibility", oldDict)],
@@ -1667,11 +1468,12 @@ namespace Fushigi.ui.widgets
         }
         public void CancelPick()
         {
-                if(mObjectPickingRequest.TryGetValue(out var objectPickingRequest)) {
-                    mArea.hasStartedPick = false;
-                    mObjectPickingRequest = null;
-                    objectPickingRequest.promise.SetResult((null, KeyboardModifier.None));
-                }
+            if (mObjectPickingRequest.TryGetValue(out var objectPickingRequest))
+            {
+                mArea.hasStartedPick = false;
+                mObjectPickingRequest = null;
+                objectPickingRequest.promise.SetResult((null, KeyboardModifier.None));
+            }
         }
         public void InteractionWithFocus(KeyboardModifier modifiers)
         {
@@ -1716,14 +1518,14 @@ namespace Fushigi.ui.widgets
                 {
                     //TODO use positionPickingRequest.layer
                     mPositionPickingRequest = null;
-                    if (Course.IsWorldMap)
+                    if (_courseScene.course.IsWorldMap)
                     {
                         var hit = mWorldMapVP.vp3D.PlaceActorWorldMap(this);
                         positionPickingRequest.promise.SetResult((hit, modifiers));
                     }
                     else
                         positionPickingRequest.promise.SetResult((ScreenToWorld(ImGui.GetMousePos()), modifiers));
-                    
+
                 }
 
                 return;
@@ -1747,25 +1549,26 @@ namespace Fushigi.ui.widgets
 
             if (mEditContext.GetSelectedObjects<CourseRail.CourseRailPoint>().ToArray().Length > 0)
             {
-                    var selRailPoint = mEditContext.GetSelectedObjects<CourseRail.CourseRailPoint>().ToArray();
-                    var railHolder = mArea.mRailHolder;
-                    foreach (var selPoint in selRailPoint)
+                var selRailPoint = mEditContext.GetSelectedObjects<CourseRail.CourseRailPoint>().ToArray();
+                var railHolder = mArea.mRailHolder;
+                foreach (var selPoint in selRailPoint)
+                {
+                    int index = CourseRail.findRailNum(railHolder, selPoint);
+                    if (index != -1)
                     {
-                        int index = CourseRail.findRailNum(railHolder, selPoint);
-                        if (index != -1)
+                        if (ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.A))
                         {
-                            if (ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.A))
-                            {
 
-                                CourseRail rail = railHolder.mRails.ToArray()[index];
+                            CourseRail rail = railHolder.mRails.ToArray()[index];
 
-                                foreach (CourseRail.CourseRailPoint points in rail.mPoints)
-                                    mEditContext.Select(points);
+                            foreach (CourseRail.CourseRailPoint points in rail.mPoints)
+                                mEditContext.Select(points);
 
-                            }
-                        } else
-                        mEditContext.Deselect(selPoint);
+                        }
                     }
+                    else
+                        mEditContext.Deselect(selPoint);
+                }
             }
 
             Multiselection();
@@ -1833,14 +1636,14 @@ namespace Fushigi.ui.widgets
                 var batch = mEditContext.BeginBatchAction();
                 foreach (var actor in selected)
                 {
-                   mEditContext.CommitAction(new PropertyFieldsSetUndo(
-                   actor, [("isHidden", actor.isHidden)], "Hide Actor"));
-                   actor.isHidden = true;
+                    mEditContext.CommitAction(new PropertyFieldsSetUndo(
+                    actor, [("isHidden", actor.isHidden)], "Hide Actor"));
+                    actor.isHidden = true;
                 }
                 batch.Commit($"{IconUtil.ICON_EYE_SLASH} Hid Actor");
             }
 
-          
+
 
 
 
@@ -1865,10 +1668,10 @@ namespace Fushigi.ui.widgets
                         numObjects = 1;
                     }
                     else
-                        DeleteTransformables(0);           
+                        DeleteTransformables(0);
                 }
             }
-            
+
             if (mEditContext.IsSingleObjectSelected(out CourseRail.CourseRailPoint? point) &&
             mHoveredObject == point &&
             ImGui.IsMouseDoubleClicked(0))
@@ -1879,7 +1682,7 @@ namespace Fushigi.ui.widgets
                 point.mControl.mStartingTrans = point.mControl.mTranslation;
             }
 
-                if (ImGui.IsKeyPressed(ImGuiKey.Escape))
+            if (ImGui.IsKeyPressed(ImGuiKey.Escape))
                 mEditContext.DeselectAll();
         }
 
@@ -1893,7 +1696,7 @@ namespace Fushigi.ui.widgets
             UnitRailsToDelete = mEditContext.GetSelectedObjects<BGUnitRail.RailPoint>().ToList();
 
             var type = "";
-            if(numObjects == 1)
+            if (numObjects == 1)
             {
                 type = "Actor";
             }
@@ -2011,7 +1814,7 @@ namespace Fushigi.ui.widgets
                     }
                 }
 
-                if(mEditContext.GetObjectCountOfType<CourseRail.CourseRailPoint>() > 0)
+                if (mEditContext.GetObjectCountOfType<CourseRail.CourseRailPoint>() > 0)
                 {
                     if (ImGui.MenuItem("Select All points"))
                         CourseRail.SelectAllPoints(mEditContext, mEditContext.GetFirstObjectOfType<CourseRail.CourseRailPoint>());
@@ -2254,7 +2057,7 @@ namespace Fushigi.ui.widgets
                     mMultiSelecting = true;
                     mMultiSelectEnded = false;
 
-                    if (!Course.IsWorldMap)
+                    if (!_courseScene.course.IsWorldMap)
                     {
 
                         Vector3 startPosWorldStart = ScreenToWorld(mMultiSelectStartPos.Value);
@@ -2284,63 +2087,42 @@ namespace Fushigi.ui.widgets
                     }
                 }
 
-                    // Perform Object Translation
-                    if (!mMultiSelecting && IsTransformableSelected())
+                // Perform Object Translation
+                if (!mMultiSelecting && IsTransformableSelected())
+                {
+                    if (!IsViewportActive)
+                        return;
+
+                    Vector3 StartingTrans = new Vector3();
+                    Vector3 CurrentTrans = new Vector3();
+
+                    if (mHoveredObject != null && !ImGui.IsMouseDragging(ImGuiMouseButton.Left))
+                        lastHoveredObject = mHoveredObject;
+
+                    switch (lastHoveredObject)
                     {
-                        if (!IsViewportActive)
-                            return;
-
-                        Vector3 StartingTrans = new Vector3();
-                        Vector3 CurrentTrans = new Vector3();
-
-                        if (mHoveredObject != null && !ImGui.IsMouseDragging(ImGuiMouseButton.Left))
-                            lastHoveredObject = mHoveredObject;
-
-                        switch (lastHoveredObject)
-                        {
-                            case Transformable transformable:
-                                StartingTrans = transformable.mStartingTrans;
-                                CurrentTrans = transformable.mTranslation;
-                                break;
-                            case DefaultShape shape:
-                                StartingTrans = shape.Center;
-                                CurrentTrans = shape.mStartingTrans;
-
-                                if (shape is PolytopeVertex vertex)
-                                {
-                                    StartingTrans = vertex.Center;
-                                    CurrentTrans = shape.mStartingTrans;
-                                }
-
-                                if (shape is CapsulePoint point)
-                                {
-                                    var capsule = point.Parent;
-                                    StartingTrans = CollisionEditor.translatePoint(point.mStartingTrans, capsule);
-                                    CurrentTrans = CollisionEditor.translatePoint(point.Center, capsule);
-                                }
-
-                                break;
-                        }
-
-                            var posVec = CalcPosVec(StartingTrans);
-                            CurrentTrans.X = posVec.X;
-                            CurrentTrans.Y = posVec.Y;
-
-                            if (Course.IsWorldMap || EditorMode.editMode == "Collision")
-                                CurrentTrans.Z = posVec.Z;
-
-                            foreach (Transformable transformable in mEditContext.GetSelectedObjects<Transformable>())
-                                HandleTranslation(transformable, StartingTrans, CurrentTrans);
-
-                            CollisionEditor.HandleShapeTranslation(StartingTrans, CurrentTrans, mEditContext);
-
-
-                            if (StartingTrans != CurrentTrans)
-                                CommitObjectTranslation = true;
-                        
+                        case Transformable transformable:
+                            StartingTrans = transformable.mStartingTrans;
+                            CurrentTrans = transformable.mTranslation;
+                            break;
                     }
-                    else
-                        CommitObjectTranslation = false;
+
+                    var posVec = CalcPosVec(StartingTrans);
+                    CurrentTrans.X = posVec.X;
+                    CurrentTrans.Y = posVec.Y;
+
+                    if (_courseScene.course.IsWorldMap)
+                        CurrentTrans.Z = posVec.Z;
+
+                    foreach (Transformable transformable in mEditContext.GetSelectedObjects<Transformable>())
+                        HandleTranslation(transformable, StartingTrans, CurrentTrans);
+
+                    if (StartingTrans != CurrentTrans)
+                        CommitObjectTranslation = true;
+
+                }
+                else
+                    CommitObjectTranslation = false;
             }
 
             // Save Object Translation to history

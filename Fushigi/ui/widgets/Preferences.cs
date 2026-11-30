@@ -31,12 +31,8 @@ namespace Fushigi.ui.widgets
         {
             ImGui.SetNextWindowSize(new Vector2(700 * MainWindow.dpiScale, 300 * MainWindow.dpiScale), ImGuiCond.Once);
 
-            if (ImGui.Begin("Fushigi Settings", ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoCollapse))
+            if (ImGui.Begin("Fushigi Settings", ref continueDisplay, ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoCollapse))
             {
-                ImGui.PushStyleColor(ImGuiCol.Button, 0);
-                if (ImGui.Button("Close"))
-                    continueDisplay = false;
-                ImGui.PopStyleColor(1);
 
                 if (ImGui.BeginTabBar("FushigiSettingsTab", ImGuiTabBarFlags.None))
                 {
@@ -165,10 +161,8 @@ namespace Fushigi.ui.widgets
 
         private static void DrawAdvancedSettings(IPopupModalHost modalHost)
         {
-            var renderCustomModels = UserSettings.GetRenderCustomModels();
             var useAstcTextureCache = UserSettings.UseAstcTextureCache();
             var hideDeletingLinkedActorsPopup = UserSettings.HideDeletingLinkedActorsPopup();
-            var useNewCamera = UserSettings.GetUseNewCamera();
             var privateDRPC = UserSettings.GetPrivateDRPC();
             var toggleRomfsReload = UserSettings.GetAllowRomfsReload();
             var dpiToggle = UserSettings.GetDPIOverride();
@@ -176,14 +170,6 @@ namespace Fushigi.ui.widgets
             var ClickDuplicate = UserSettings.GetClickDuplicate();
             var UseShaderError = UserSettings.GetUseShaderErrors();
             ImGui.Indent();
-
-
-            //if (ImGui.Checkbox("Render Models from mod RomFS", ref renderCustomModels))
-            //{
-            //    UserSettings.SetRenderCustomModels(renderCustomModels);
-            //}
-
-            //Tooltip.Show("Uses the models from the mod directory.");
 
             if (ImGui.Checkbox("Use Astc Texture Cache", ref useAstcTextureCache))
             {
@@ -198,11 +184,6 @@ namespace Fushigi.ui.widgets
             }
 
             Tooltip.Show("Hides the warning popup when you delete actors with links.");
-
-            if (ImGui.Checkbox("Use New Camera [BETA!]", ref useNewCamera))
-                UserSettings.SetUseNewCamera(useNewCamera);
-
-            Tooltip.Show("Uses a new camera system that aims to be more accurate.\nWARNING: in beta and might cause some issues");
 
             if (ImGui.Checkbox("Enable ROMFS Reload", ref toggleRomfsReload))
                 UserSettings.SetAllowRomfsReload(toggleRomfsReload);
@@ -221,12 +202,6 @@ namespace Fushigi.ui.widgets
                 UserSettings.SetUseShaderErrors(UseShaderError);
 
             Tooltip.Show("Models with invalid materials will display as red, as they would ingame");
-
-            string BootupSkin = UserSettings.GetBootupSkin();
-            if (ImGui.InputText("Bootup Skin Override", ref BootupSkin, 0x100))
-                UserSettings.SetBootupSkin(BootupSkin);
-
-            Tooltip.Show("Allows for custom tilesets. Requires editor restart. Set to default if empty.");
 
             if (ImGui.Checkbox("DPI Override", ref dpiToggle))
             {

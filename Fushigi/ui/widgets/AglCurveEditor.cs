@@ -88,10 +88,7 @@ namespace Fushigi.ui.widgets
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 55);
 
             ImGui.PushItemWidth(200);
-            if (ImGui.BeginCombo("", this.Type.ToString()))
-            {
-                ImGui.EndCombo();
-            }
+            ImGui.Text($"Type: {Type}");
             ImGui.PopItemWidth();
 
             ImGui.SameLine();
@@ -477,15 +474,6 @@ namespace Fushigi.ui.widgets
                     SlopeOut = curve[i * 3 + 2] - curve[i],
                 });
             }
-        }
-
-        public void Save(RSTB resource_table, string folder)
-        {
-            if(EnvPalette == null)
-            {
-                EnvPalette = new EnvPalette();
-            }
-           EnvPalette.Save(resource_table, folder);
         }
 
         public class Key

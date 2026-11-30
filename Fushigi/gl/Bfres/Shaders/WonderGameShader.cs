@@ -14,6 +14,9 @@ namespace Fushigi.gl.Bfres
         {
             ShpBlock = new ShapeBlock();
 
+            if (material.Name.Contains("Sand"))
+                ShpBlock.UserArea[1].W = 1;
+
             if (GsysResources.UserBlock0 == null)
             {
                var sysBlock = new SystemParamBlock(gl);
@@ -306,7 +309,6 @@ namespace Fushigi.gl.Bfres
                     break;
             }
 
-
             this.SetRim(envPalette.Rim);
             this.SetShadow(envPalette.Shadow);
         }
@@ -401,13 +403,6 @@ namespace Fushigi.gl.Bfres
                 rim.IntensityFieldDeco,
                 rim.IntensityDV,
                 rim.IntensityCloud); //field band, deco, dv, cloud
-
-
-            if (rim.IntensityObject == 0)
-            {
-                //Unknown1 = new Vector4(0, 0, 0, 0);
-              //  Unknown2 = new Vector4(0, 0, 0, 0);
-            }
         }
         static Vector3 GetDirectionalVector(float latitude, float longitude)
         {

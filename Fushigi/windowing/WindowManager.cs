@@ -28,7 +28,7 @@ namespace Fushigi.windowing
             options.API = new GraphicsAPI(
                 ContextAPI.OpenGL,
                 ContextProfile.Core,
-                ContextFlags.Debug | ContextFlags.ForwardCompatible,
+                ContextFlags.ForwardCompatible,
                 new APIVersion(3, 3)
                 );
 

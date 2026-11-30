@@ -1,37 +1,16 @@
-﻿using Fasterflect;
-using Fushigi.agl;
-using Fushigi.Bfres;
-using Fushigi.Byml;
+﻿using Fushigi.agl;
 using Fushigi.course;
 using Fushigi.env;
 using Fushigi.gl.Bfres.AreaData;
 using Fushigi.rstb;
 using Fushigi.ui.modal;
 using Fushigi.util;
-using FuzzySharp.Edits;
 using ImGuiNET;
-using Microsoft.Msagl.Core.Geometry;
-using Microsoft.Msagl.Layout.LargeGraphLayout;
-using Newtonsoft.Json.Linq;
 using Silk.NET.OpenGL;
 using Silk.NET.SDL;
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Numerics;
-using System.Reflection;
-using System.Reflection.Emit;
-using System.Reflection.Metadata.Ecma335;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
-using System.Xml.Linq;
 using static Fushigi.env.EnvPalette;
-using static Fushigi.gl.Bfres.EnvironmentBlockExtended;
-using static Fushigi.gl.Bfres.GsysEnvironment;
-using static Microsoft.Msagl.Layout.Incremental.KDTree;
-using static System.Net.WebRequestMethods;
 
 namespace Fushigi.ui.widgets
 {
@@ -130,121 +109,72 @@ namespace Fushigi.ui.widgets
             { "WonderBowserLast", "WonderBowserLast" }
         };
 
-        public void Load(GL gl, AreaParam areaParam, EnvPalette envPalette)
-        {
-            _gl = gl;
-            AreaParam = areaParam;
-            EnvPalette = envPalette;
-            Update();
-      
-        }
-
-
         public void Update()
         {
             AreaResourceManager.ActiveArea.ReloadPalette(_gl, EnvPalette);
         }
 
-        public void Draw(ref bool continueDisplay, IPopupModalHost modalHost)
+        public void Draw(ref bool continueDisplay, IPopupModalHost modalHost, CourseArea area, GL gl)
         {
+            _gl = gl;
             ImGui.SetNextWindowSize(new Vector2(900 * MainWindow.dpiScale, 500 * MainWindow.dpiScale), ImGuiCond.Once);
+            AreaParam = area.mAreaParams;
+            EnvPalette = area.mInitEnvPalette;
 
-            bool open = ImGui.Begin("Palette Window", ImGuiWindowFlags.NoCollapse);
+            bool open = ImGui.Begin("Palette Editor", ref continueDisplay, ImGuiWindowFlags.NoCollapse);
            
             if (open)
             {
-                if (ImGui.Button("Close"))
-                    continueDisplay = false;
-
                 PaletteDropdown();
 
-                if (ImGui.BeginTabBar("EnvTabs"))
-                {
+                ImGui.BeginChild("Components", new Vector2(210 * MainWindow.dpiScale, 0), ImGuiChildFlags.Borders);
+                ImGui.SeparatorText("Post Processing");
+                    EnvPalette.IsApplyBloom = RenderToggleUI("Bloom", EnvPalette.IsApplyBloom, EnvPalette.Bloom == null);
+                    EnvPalette.IsApplyDOF = RenderToggleUI("Depth of Field", EnvPalette.IsApplyDOF, EnvPalette.DOF == null);
+                    EnvPalette.IsApplyFog = RenderToggleUI("Fog", EnvPalette.IsApplyFog, EnvPalette.Fog == null);
+                    EnvPalette.IsApplyInfo = RenderToggleUI("Effects", EnvPalette.IsApplyInfo, EnvPalette.Info == null);
+                ImGui.SeparatorText("Sky");
+                    EnvPalette.IsApplySky = RenderToggleUI("Sky", EnvPalette.IsApplySky, EnvPalette.Sky == null);
+                    EnvPalette.IsApplyEnvColor = RenderToggleUI("Environment Color", EnvPalette.IsApplyEnvColor, EnvPalette.EnvColor == null);
+                    EnvPalette.IsApplyEnvMap = RenderToggleUI("Environment Map", EnvPalette.IsApplyEnvMap, EnvPalette.EnvMap == null);
+                ImGui.SeparatorText("Lighting");
+                    EnvPalette.IsApplyObjLight = RenderToggleUI("Object Light", EnvPalette.IsApplyObjLight, EnvPalette.ObjLight == null);
+                    EnvPalette.IsApplyCharLight = RenderToggleUI("Character Light", EnvPalette.IsApplyCharLight, EnvPalette.CharLight == null);
+                    EnvPalette.IsApplyFieldLight = RenderToggleUI("Field Light", EnvPalette.IsApplyFieldLight, EnvPalette.FieldLight == null);
+                    EnvPalette.IsApplyDvLight = RenderToggleUI("Distant View Light", EnvPalette.IsApplyDvLight, EnvPalette.DvLight == null);
+                    EnvPalette.IsApplyCloudLight = RenderToggleUI("Cloud Light", EnvPalette.IsApplyCloudLight, EnvPalette.CloudLight == null);
+                    EnvPalette.IsApplyGI = RenderToggleUI("Global Illumination", EnvPalette.IsApplyGI, EnvPalette.GI == null);
+                ImGui.SeparatorText("Shading");
+                    EnvPalette.IsApplyEmission = RenderToggleUI("Emission", EnvPalette.IsApplyEmission, EnvPalette.Emission == null);
+                    EnvPalette.IsApplyShadow = RenderToggleUI("Shadow", EnvPalette.IsApplyShadow, EnvPalette.Shadow == null);
+                    EnvPalette.IsApplyRim = RenderToggleUI("Rim", EnvPalette.IsApplyRim, EnvPalette.Rim == null);
+                ImGui.EndChild();
 
-                    if (ImGui.BeginTabItem("Components"))
+                    ImGui.SameLine();
+                    ImGui.BeginChild("Palette Sections", new Vector2(0, 0), ImGuiChildFlags.Borders);
+
+                    switch (section)
                     {
-                        RenderToggleUI();
-                        ImGui.EndTabItem();
+                        case "Bloom": RenderBloomUI(); break;
+                        case "Depth of Field": RenderDOFUI(); break;
+                        case "Fog": RenderFogUI(); break;
+                        case "Effects": RenderInfoUI(); break;
+                        case "Sky": RenderSkyboxUI(); break;
+                        case "Environment Color": RenderEnvColorUI(); break;
+                        case "Environment Map": RenderEnvMapUI(); break;
+                        case "Object Light": EnvPalette.ObjLight = RenderLightsUI("ObjLight", EnvPalette.ObjLight); break;
+                        case "Character Light": EnvPalette.CharLight = RenderLightsUI("CharLight", EnvPalette.CharLight); break;
+                        case "Field Light": EnvPalette.FieldLight = RenderLightsUI("FieldLight", EnvPalette.FieldLight); break;
+                        case "Distant View Light": EnvPalette.DvLight = RenderLightsUI("DvLight", EnvPalette.DvLight); break;
+                        case "Global Illumination": RenderGIUI(); break;
+                        case "Cloud Light": EnvPalette.CloudLight = RenderLightsUI("CloudLight", EnvPalette.CloudLight); break;
+                        case "Emission": RenderEmissionUI(); break;
+                        case "Shadow": RenderShadowUI(); break;
+                        case "Rim": RenderRimUI(); break;
                     }
-
-
-                    if (ImGui.BeginTabItem("Post Processing"))
-                    {
-                        if (ImGui.CollapsingHeader("Bloom", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderBloomUI();
-                        }
-
-                        if (ImGui.CollapsingHeader("Depth of Field", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderDOFUI();
-                        }
-
-                        if (ImGui.CollapsingHeader("Environment Effects", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderInfoUI();
-                        }
-                        if (ImGui.CollapsingHeader("Fog", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderFogUI();
-                        }
-                        ImGui.EndTabItem();
-                    }
-
-                    if (ImGui.BeginTabItem("Environment"))
-                    {
-                        if (ImGui.CollapsingHeader("Skybox", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderSkyboxUI();
-                        }
-                        if (ImGui.CollapsingHeader("Enviornment Color", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderEnvColorUI();
-                        }
-                        if (ImGui.CollapsingHeader("Environment Map", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderEnvMapUI();
-                        }
-                        ImGui.EndTabItem();
-                    }
-
- 
-                    if (ImGui.BeginTabItem("Lighting"))
-                    {
-                        if (ImGui.CollapsingHeader("Directional and Hemi Lighting", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderLightsUI();
-                        }
-                        if (ImGui.CollapsingHeader("Global Illumination", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderGIUI();
-                        }
-                        ImGui.EndTabItem();
-                    }
-
-                    if (ImGui.BeginTabItem("Shading"))
-                    {
-                        if (ImGui.CollapsingHeader("Emission", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderEmissionUI();
-                        }
-                        if (ImGui.CollapsingHeader("Shadow", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderShadowUI();
-                        }
-                        if (ImGui.CollapsingHeader("Rim", ImGuiTreeNodeFlags.DefaultOpen))
-                        {
-                            RenderRimUI();
-                        }
-                        ImGui.EndTabItem();
-                    }
-
-
-                    ImGui.EndTabBar();
                 }
-            }
-
-            ImGui.End(); 
+                ImGui.EndChild();
+                ImGui.End(); 
         }
 
         private void RenderBloomUI()
@@ -262,7 +192,6 @@ namespace Fushigi.ui.widgets
                     return;
                 }
 
-
                 ImGui.Columns(2);
                 ImGui.NextColumn();
                 ImGui.NextColumn();
@@ -277,8 +206,6 @@ namespace Fushigi.ui.widgets
                 ImGui.Columns(1);
 
             }
-
-
         }
         private void RenderEnvMapUI()
         {
@@ -385,7 +312,7 @@ namespace Fushigi.ui.widgets
             if (EnvPalette.DOF == null)
             {
                 if (ImGui.Button("Add DOF"))
-                    EnvPalette.DOF = new EnvPalette.EnvDepthOfField();
+                    EnvPalette.DOF = new EnvDepthOfField();
             }
             else
             {
@@ -435,14 +362,13 @@ namespace Fushigi.ui.widgets
 
                 DrawIntSliderU("Blur Level", EnvPalette.GI, "BlurLevel", 0, 10);
                 DrawFloatSlider("Intensity", EnvPalette.GI, "Intensity", 0f, 1f);
-                DrawFloatSlider("Ratio", EnvPalette.GI, "RimIntensity", 0f, 1f);
+                DrawFloatSlider("Ratio", EnvPalette.GI, "Ratio", 0f, 1f);
                 DrawFloat("RimIntensity", EnvPalette.GI, "RimIntensity");
                 DrawFloat("RimPow", EnvPalette.GI, "RimPow");
                 ImGui.Columns(1);
 
             }
         }
-
 
         private void RenderShadowUI()
         {
@@ -490,16 +416,16 @@ namespace Fushigi.ui.widgets
                 bool selected = this.EnvPalette?.Name == palette;
                 if (ImGui.Selectable($"{name} : {palette}", selected))
                 {
-                    if (CanTransition(EnvPalette?.Name, palette))
-                    {
+                    //if (CanTransition(EnvPalette?.Name, palette))
+                    //{
                         AreaResourceManager.ActiveArea.TransitionEnvPalette(EnvPalette?.Name, palette);
                         EnvPalette.Load(palette);
-                    }
-                    else
-                    {
-                        EnvPalette.Load(palette);
-                        this.Update();
-                    }
+                    //}
+                    //else
+                    //{
+                    //    EnvPalette.Load(palette);
+                    //    this.Update();
+                    //}
                 }
                 if (selected)
                     ImGui.SetItemDefaultFocus();
@@ -526,6 +452,10 @@ namespace Fushigi.ui.widgets
                 }
                 ImGui.EndCombo();
             }
+            ImGui.SameLine(ImGui.GetColumnWidth() - (80 * MainWindow.dpiScale));
+            if (ImGui.Button("Save Palette")) {
+                CourseSave.Save(false, null, EnvPalette);
+            }
 
             if (ImGui.BeginCombo("EnvPalette", EnvPalette?.Name, ImGuiComboFlags.HeightLarge))
             {
@@ -536,8 +466,10 @@ namespace Fushigi.ui.widgets
                     bool select = EnvPalette?.Name == name;
                     if (ImGui.Selectable(name, select))
                     {
+                        AreaResourceManager.ActiveArea.TransitionEnvPalette(EnvPalette?.Name, name);
                         EnvPalette.Load(name);
-                        this.Update();
+                        //EnvPalette.Load(name);
+                        //this.Update();
                         AreaParam.EnvPaletteSetting.InitPaletteBaseName = name;
                     }
                     if (select)
@@ -760,29 +692,49 @@ namespace Fushigi.ui.widgets
 
             ImGui.Columns(1);
         }
-        public void RenderToggleUI()
+        public bool RenderToggleUI(string name, bool ApplySetting, bool isDisabled)
         {
-            DrawToggle("Enable Bloom", EnvPalette.Bloom, EnvPalette, nameof(EnvPalette.IsApplyBloom));
-            DrawToggle("Enable Char Light", EnvPalette.CharLight, EnvPalette, nameof(EnvPalette.IsApplyCharLight));
-            DrawToggle("Enable Cloud Light", EnvPalette.CloudLight, EnvPalette, nameof(EnvPalette.IsApplyCloudLight));
-            DrawToggle("Enable DOF", EnvPalette.DOF, EnvPalette, nameof(EnvPalette.IsApplyDOF));
-            DrawToggle("Enable DV Light", EnvPalette.DvLight, EnvPalette, nameof(EnvPalette.IsApplyDvLight));
-            DrawToggle("Enable Emission", EnvPalette.Emission, EnvPalette, nameof(EnvPalette.IsApplyEmission));
-            DrawToggle("Enable Env Color", EnvPalette.EnvColor, EnvPalette, nameof(EnvPalette.IsApplyEnvColor));
-            DrawToggle("Enable Env Map", EnvPalette.EnvMap, EnvPalette, nameof(EnvPalette.IsApplyEnvMap));
-            DrawToggle("Enable Field Light", EnvPalette.FieldLight, EnvPalette, nameof(EnvPalette.IsApplyFieldLight));
-            DrawToggle("Enable Fog", EnvPalette.Fog, EnvPalette, nameof(EnvPalette.IsApplyFog));
-            DrawToggle("Enable GI", EnvPalette.GI, EnvPalette, nameof(EnvPalette.IsApplyGI));
-            DrawToggle("Enable Obj Light", EnvPalette.ObjLight, EnvPalette, nameof(EnvPalette.IsApplyObjLight));
-            DrawToggle("Enable Rim", EnvPalette.Rim, EnvPalette, nameof(EnvPalette.IsApplyRim));
-            DrawToggle("Enable Shadow", EnvPalette.Shadow, EnvPalette, nameof(EnvPalette.IsApplyShadow));
-            DrawToggle("Enable Sky", EnvPalette.Sky, EnvPalette, nameof(EnvPalette.IsApplySky));
-            DrawToggle("Enable Info", EnvPalette.Info, EnvPalette, nameof(EnvPalette.IsApplyInfo));
 
+            ImGui.BeginDisabled(isDisabled);
+
+            if (ImGui.Checkbox($"##{name}", ref ApplySetting))
+                Update();
+     
+            ImGui.SameLine();
+
+
+            ImGui.EndDisabled();
+
+            if(isDisabled)
+                ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]);
+
+            if (ImGui.Selectable(name, section == name))
+                section = name;
+
+            if(isDisabled)
+                ImGui.PopStyleColor();
+
+
+            return ApplySetting;
+            //DrawToggle("Enable Bloom", EnvPalette.Bloom, EnvPalette, nameof(EnvPalette.IsApplyBloom));
+            //DrawToggle("Enable Char Light", EnvPalette.CharLight, EnvPalette, nameof(EnvPalette.IsApplyCharLight));
+            //DrawToggle("Enable Cloud Light", EnvPalette.CloudLight, EnvPalette, nameof(EnvPalette.IsApplyCloudLight));
+            //DrawToggle("Enable DOF", EnvPalette.DOF, EnvPalette, nameof(EnvPalette.IsApplyDOF));
+            //DrawToggle("Enable DV Light", EnvPalette.DvLight, EnvPalette, nameof(EnvPalette.IsApplyDvLight));
+            //DrawToggle("Enable Emission", EnvPalette.Emission, EnvPalette, nameof(EnvPalette.IsApplyEmission));
+            //DrawToggle("Enable Env Color", EnvPalette.EnvColor, EnvPalette, nameof(EnvPalette.IsApplyEnvColor));
+            //DrawToggle("Enable Env Map", EnvPalette.EnvMap, EnvPalette, nameof(EnvPalette.IsApplyEnvMap));
+            //DrawToggle("Enable Field Light", EnvPalette.FieldLight, EnvPalette, nameof(EnvPalette.IsApplyFieldLight));
+            //DrawToggle("Enable Fog", EnvPalette.Fog, EnvPalette, nameof(EnvPalette.IsApplyFog));
+            //DrawToggle("Enable GI", EnvPalette.GI, EnvPalette, nameof(EnvPalette.IsApplyGI));
+            //DrawToggle("Enable Obj Light", EnvPalette.ObjLight, EnvPalette, nameof(EnvPalette.IsApplyObjLight));
+            //DrawToggle("Enable Rim", EnvPalette.Rim, EnvPalette, nameof(EnvPalette.IsApplyRim));
+            //DrawToggle("Enable Shadow", EnvPalette.Shadow, EnvPalette, nameof(EnvPalette.IsApplyShadow));
+            //DrawToggle("Enable Sky", EnvPalette.Sky, EnvPalette, nameof(EnvPalette.IsApplySky));
+            //DrawToggle("Enable Info", EnvPalette.Info, EnvPalette, nameof(EnvPalette.IsApplyInfo));
         }
         private void DrawToggle(string label, object subsystem, EnvPalette palette, string property)
         {
- 
             if (subsystem == null)
             {
                 ImGui.TextDisabled($"{label} (Not Added)");
@@ -860,7 +812,7 @@ namespace Fushigi.ui.widgets
             ImGui.Columns(1);
         }
 
-        public EnvPalette.EnvLightList RenderLightsUI(string label, EnvPalette.EnvLightList list)
+        public EnvLightList RenderLightsUI(string label, EnvLightList list)
         {
             if (list == null)
             {
@@ -883,14 +835,14 @@ namespace Fushigi.ui.widgets
             if (ImGui.Button($"Remove {label}"))
                 return null;
 
-            ImGui.Columns(6);
+            ImGui.Columns(5);
 
             ImGui.Text("Name"); ImGui.NextColumn();
             ImGui.Text("Color"); ImGui.NextColumn();
             ImGui.Text("Intensity"); ImGui.NextColumn();
             ImGui.Text("Longitude"); ImGui.NextColumn();
             ImGui.Text("Latitude"); ImGui.NextColumn();
-            ImGui.Text("Dir"); ImGui.NextColumn();
+            //ImGui.Text("Dir"); ImGui.NextColumn();
 
             RenderDirectionalLights($"{label} Main", list.Main);
             RenderDirectionalLights($"{label} SubDiff0", list.SubDiff0);
@@ -907,7 +859,7 @@ namespace Fushigi.ui.widgets
             if (list.Hemi == null)
             {
                 if (ImGui.Button($"Add {label} Hemi"))
-                    list.Hemi = new EnvPalette.EnvLightHemisphere();
+                    list.Hemi = new EnvLightHemisphere();
             }
             else
             {
@@ -1027,12 +979,6 @@ namespace Fushigi.ui.widgets
             ImGui.PopItemWidth();
 
             ImGui.NextColumn();
-
-            var d = GetDirectionalVector(latitude, longitude);
-
-            ImGui.Text($"{MathF.Round(d.X, 5)} {MathF.Round(d.Y, 5)} {MathF.Round(d.Z, 5)}");
-
-            ImGui.NextColumn();
         }
 
         static System.Numerics.Vector3 GetDirectionalVector(float latitude, float longitude)
@@ -1099,8 +1045,7 @@ namespace Fushigi.ui.widgets
         private bool open_popup = false;
         private string popup_lut = "";
         private Dictionary<string, AglCurveEditor> CurveEditors = new();
-
-
+        private string section;
 
         public EnvPalette.EnvSkyLut RenderSkyboxLUTUI(string label, EnvPalette.EnvSkyLut lut)
         {
@@ -1281,41 +1226,7 @@ namespace Fushigi.ui.widgets
             }
             ImGui.NextColumn();
         }
-        public void SavePalette(RSTB resource_table, string folder)
-        {
-            if(EnvPalette.Name.StartsWith(".")) {
-                return;
-            }
-
-            if (CurveEditors.Values.Count == 0)
-            {
-                if (EnvPalette == null)
-                {
-                    EnvPalette = new EnvPalette();
-                }
-
-                EnvPalette.Save(resource_table, folder);
-                return;
-            }
-
-            foreach (var editor in CurveEditors.Values)
-            {
-                editor.Save(resource_table, folder);
-            }
-        }
-        public void SavePalette(RSTB resource_table)
-        {
-            string modRoot = UserSettings.GetModRomFSPath();
-            string outPath = Path.Combine(
-                modRoot,
-                "Gyml",
-                "Gfx",
-                "EnvPaletteParam"
-            );
-            SavePalette(resource_table, outPath);
-
-
-        }
+    
         private void DrawIntSlider(string label, object obj, string property, int min, int max)
         {
             ImGui.AlignTextToFramePadding();

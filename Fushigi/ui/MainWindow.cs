@@ -2,6 +2,7 @@
 using Fushigi.gl;
 using Fushigi.gl.Bfres;
 using Fushigi.param;
+using Fushigi.rstb;
 using Fushigi.ui.modal;
 using Fushigi.ui.widgets;
 using Fushigi.util;
@@ -39,6 +40,7 @@ namespace Fushigi.ui
         private GL _gl;
         public static GLTexture2D FushigiIcon;
         public static GLTexture2D FushigiLogo;
+        CourseScene? csSwitch;
 
         public MainWindow()
         {
@@ -132,7 +134,7 @@ namespace Fushigi.ui
                             size, nativeConfig, io.Fonts.GetGlyphRangesDefault());
 
                         io.Fonts.AddFontFromFileTTF(
-                            Path.Combine("res", "NotoSansCJKjp-Medium.ttf"),
+                            Path.Combine("res", "NotoSansCJKjp-Medium.otf"),
                             size, nativeConfigJP, io.Fonts.GetGlyphRangesJapanese());
 
                         io.Fonts.Build();
@@ -214,7 +216,7 @@ namespace Fushigi.ui
 
                 if (result == CloseConfirmationDialog.DialogResult.Yes)
                 {
-                    mSelectedCourseScene = null;
+                    //mSelectedCourseScene = null;
                     return true;
                 }
                 else
@@ -344,9 +346,6 @@ namespace Fushigi.ui
                 shouldShowWelcomeDialog = false;
             }
 
-            //if(shouldShowPreferenceWindow)
-            //    mIsShowPreferenceWindow = true;
-
              if(shouldShowWelcomeDialog)
                 await WelcomeMessage.ShowDialog(this);
         }
@@ -396,6 +395,34 @@ namespace Fushigi.ui
             //Course.updateStageParam = true;
         }
 
+        internal void closeCourse(CourseScene cs)
+        {
+            courseScenes.Remove(cs);
+
+            if (LevelViewport._courseScene == cs)
+                LevelViewport._courseScene = null;
+
+            mSelectedCourseScene = null;
+            mCurrentCourseName = null;
+        }
+
+        public Task SaveRSTBWithProgressBar()
+        {
+            return ProgressBarDialog.ShowDialogForAsyncAction(this,
+                "Saving RSTB",
+                async (progress) =>
+                {
+                    try
+                    {
+                        await Task.Run(() => RSTB.LoadSizetable(progress));
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"Failed to save RSTB: {ex}");
+                    }
+                });
+        }
+
         public Task LoadCourseWithProgressBar(string name)
         {
             return ProgressBarDialog.ShowDialogForAsyncAction(this,
@@ -407,18 +434,24 @@ namespace Fushigi.ui
                             p.Report(("Loading course files", null));
                             await mModalHost.WaitTick();
                             bool isWorldMap = false;
-                            Course.SetIsWorldMap(false);
                             if (name.Contains("World0"))
-                            {
                                 isWorldMap = true;
-                                Course.SetIsWorldMap(true);
-                            }
-                            var course = new Course(name);
+                            
+                            var course = new Course(name, isWorldMap);
                             p.Report(("Loading other resources (this temporarily freezes the app)", null));
                             await mModalHost.WaitTick();
 
-                            mSelectedCourseScene?.PreventFurtherRendering();
+                            //mSelectedCourseScene?.PreventFurtherRendering();
                             mSelectedCourseScene = await CourseScene.Create(course, mGLTaskScheduler, mModalHost, p);
+                            csSwitch = mSelectedCourseScene;
+                            for (int i = courseScenes.Count - 1; i >= 0; i--)
+                            {
+                                if (courseScenes[i].course.GetName() == name)
+                                    courseScenes.RemoveAt(i);
+                            }
+
+                            courseScenes.Add(mSelectedCourseScene);
+
                             mCurrentCourseName = name;
                             //Console.WriteLine(name.Split("_")[0]);
                             //mCurrentLevelName = RomFS.courseNames[name.Split("_")[0]];
@@ -478,7 +511,7 @@ namespace Fushigi.ui
             var colors = style.Colors;
 
             style.Alpha = 1.0f;
-            style.DisabledAlpha = 1.0f;
+            style.DisabledAlpha = 0.6f;
             style.WindowPadding = new Vector2(8f, 8f);
             style.WindowRounding = 11.5f;
             style.WindowBorderSize = 0.0f;
@@ -551,7 +584,7 @@ namespace Fushigi.ui
             style.Colors[(int)ImGuiCol.TableRowBgAlt] = new Vector4(0.09803922f, 0.105882354f, 0.12156863f, 1.0f);
             style.Colors[(int)ImGuiCol.TextSelectedBg] = new Vector4(0.9372549f, 0.9372549f, 0.9372549f, 1.0f);
             style.Colors[(int)ImGuiCol.DragDropTarget] = blue;
-            style.Colors[(int)ImGuiCol.NavHighlight] = blue;
+            style.Colors[(int)ImGuiCol.NavCursor] = blue;
             style.Colors[(int)ImGuiCol.NavWindowingHighlight] = blue;
             style.Colors[(int)ImGuiCol.NavWindowingDimBg] = new Vector4(0.19607843f, 0.1764706f, 0.54509807f, 0.5019608f);
             style.Colors[(int)ImGuiCol.ModalWindowDimBg] = new Vector4(0.19607843f, 0.1764706f, 0.54509807f, 0.5019608f);
@@ -560,21 +593,17 @@ namespace Fushigi.ui
             style.Colors[(int)ImGuiCol.TitleBgCollapsed] = lightGray;
             style.Colors[(int)ImGuiCol.Tab] = lightGray;
             style.Colors[(int)ImGuiCol.TabHovered] = lightblue;
-            style.Colors[(int)ImGuiCol.TabActive] = blue;
-            style.Colors[(int)ImGuiCol.TabUnfocused] = lightGray;
-            style.Colors[(int)ImGuiCol.TabUnfocusedActive] = blue;
+            style.Colors[(int)ImGuiCol.TabSelected] = blue;    
+            style.Colors[(int)ImGuiCol.TabDimmed] = lightGray;    
+            style.Colors[(int)ImGuiCol.TabDimmedSelected] = blue;
         }
 
         void DrawMainMenu()
         {
-
             if (ImGui.BeginMainMenuBar())
             {
                 if (ImGui.BeginMenu(" "))
                 {
-                    if (ImGui.MenuItem("Change Mode"))
-                        EditorMode.Draw(this);
-
                     if (ImGui.MenuItem("Settings"))
                         mIsShowPreferenceWindow = true;
 
@@ -598,54 +627,46 @@ namespace Fushigi.ui
                     iconMax
                 );
 
-
                 if (ImGui.BeginMenu("File"))
                 {
-
-                    if (EditorMode.editMode == "Level Editor")
+                    if (!string.IsNullOrEmpty(RomFS.GetRoot()) &&
+                        !string.IsNullOrEmpty(UserSettings.GetModRomFSPath()))
                     {
-                        if (!string.IsNullOrEmpty(RomFS.GetRoot()) &&
-                            !string.IsNullOrEmpty(UserSettings.GetModRomFSPath()))
+                        if (ImGui.MenuItem("Open Course"))
                         {
-                            if (ImGui.MenuItem("Open Course"))
+                            Task.Run(async () =>
                             {
-                                Task.Run(async () =>
-                                {
-                                    string? selectedCourse = await CourseSelect.ShowDialog(this, mCurrentCourseName);
+                                string? selectedCourse = await CourseSelect.ShowDialog(this, mCurrentCourseName);
 
-                                    if (selectedCourse is null || mCurrentCourseName == selectedCourse)
-                                        return;
+                                if (selectedCourse is null || mCurrentCourseName == selectedCourse)
+                                    return;
 
-                                    if (await TryCloseCourse())
-                                    {
-                                        mCurrentCourseName = selectedCourse;
-
-                                        Logger.Logger.LogMessage("MainWindow", $"Selected course {mCurrentCourseName}!");
-                                        await LoadCourseWithProgressBar(mCurrentCourseName);
-                                        UserSettings.AppendRecentCourse(mCurrentCourseName);
-                                        CourseSave.saveStatus = true;
-                                    }
-                                }).ConfigureAwait(false); //fire and forget
-                            }
-
-                            // Reload Course
-                            if (ImGui.MenuItem("Reload Course"))
-                            {
-                                Task.Run(async () =>
-                                {
-                                    if (mCurrentCourseName is null)
-                                        return;
-
-                                    if (await TryCloseCourse())
-                                    {
-                                        Logger.Logger.LogMessage("MainWindow", $"Reload course {mCurrentCourseName}!");
-                                        await LoadCourseWithProgressBar(mCurrentCourseName);
-                                        UserSettings.AppendRecentCourse(mCurrentCourseName);
-                                        CourseSave.saveStatus = true;
-                                    }
-                                }).ConfigureAwait(false); //fire and forget
-                            }
+                                    mCurrentCourseName = selectedCourse;
+                                    Logger.Logger.LogMessage("MainWindow", $"Selected course {mCurrentCourseName}!");
+                                    await LoadCourseWithProgressBar(mCurrentCourseName);
+                                    UserSettings.AppendRecentCourse(mCurrentCourseName);
+                                    CourseSave.saveStatus = true;
+                            }).ConfigureAwait(false); //fire and forget
                         }
+
+                        // Reload Course
+                        if (ImGui.MenuItem("Reload Course"))
+                        {
+                            Task.Run(async () =>
+                            {
+                                if (mCurrentCourseName is null)
+                                    return;
+
+                                if (await TryCloseCourse())
+                                {
+                                    Logger.Logger.LogMessage("MainWindow", $"Reload course {mCurrentCourseName}!");
+                                    await LoadCourseWithProgressBar(mCurrentCourseName);
+                                    UserSettings.AppendRecentCourse(mCurrentCourseName);
+                                    CourseSave.saveStatus = true;
+                                }
+                            }).ConfigureAwait(false); //fire and forget
+                        }
+
 
                         if (ImGui.MenuItem("Change Course Slot"))
                             RenameLevel();
@@ -707,6 +728,11 @@ namespace Fushigi.ui
                             }
                         }
 
+
+                        if(ImGui.MenuItem("Regenerate Sizetable")) {
+                            SaveRSTBWithProgressBar();
+                        }
+
                         ImGui.Separator();
 
                         if (ImGui.MenuItem("Reset Area"))
@@ -725,26 +751,6 @@ namespace Fushigi.ui
                         ImGui.PopStyleColor();
 
                     }
-
-                    if (EditorMode.editMode == "Collision")
-                    {
-
-                        if (ImGui.MenuItem("Export Collision"))
-                        {
-                            FileDialog dlg = new FileDialog();
-                            if (dlg.ShowSaveDialog("Export Collision"))
-                            {
-                                string path = dlg.SelectedPath;
-
-                                if (!path.EndsWith(".bgyml"))
-                                    path += ".bgyml";
-
-                                CollisionEditor.Save(path);
-                            }
-                        }
-
-                    }
-
 
                     ImGui.Separator();
 
@@ -795,7 +801,7 @@ namespace Fushigi.ui
                     ImGui.EndMenu();
                 }
                     /* end entire menu bar */
-                    ImGui.EndMenuBar();
+                    ImGui.EndMainMenuBar();
             }
 
 
@@ -837,15 +843,11 @@ namespace Fushigi.ui
             ImGui.GetIO().ConfigFlags |= ImGuiConfigFlags.DockingEnable;
             ImGui.DockSpaceOverViewport();
 
-            //only works after the first frame
-            if (EditorMode.editMode == "")
-                EditorMode.Draw(this);
 
             if (ImGui.GetFrameCount() == 2)
             {
                 ImGui.LoadIniSettingsFromDisk("imgui.ini");
-                //_ = EditorRoutine();
-                //_ = StartupRoutine();
+                _ = StartupRoutine();
             }
 
 
@@ -868,19 +870,59 @@ namespace Fushigi.ui
                 removeCurrentArea = false;
             }
 
-            if (!string.IsNullOrEmpty(RomFS.GetRoot()) &&
-                !string.IsNullOrEmpty(UserSettings.GetModRomFSPath()) && EditorMode.editMode == "Level Editor")
+            CourseScene? courseToClose = null;
+
+            if (!string.IsNullOrEmpty(RomFS.GetRoot()) && !string.IsNullOrEmpty(UserSettings.GetModRomFSPath()))
             {
-                mSelectedCourseScene?.DrawUI(gl, delta);
+                if (ImGui.Begin("Viewports", ImGuiWindowFlags.NoNav))
+                {
+                    if (ImGui.BeginTabBar("Courses"))
+                    {
+                        foreach (var cs in courseScenes)
+                        {
+                            var flags = ImGuiTabItemFlags.None;
+
+                            if (cs == csSwitch)
+                                flags |= ImGuiTabItemFlags.SetSelected;
+
+                            if (cs.hasUnsavedChanges)
+                                flags |= ImGuiTabItemFlags.UnsavedDocument;
+
+                            bool open = true;
+                            if (ImGui.BeginTabItem(cs.course.GetName(), ref open, flags))
+                            {
+                                if (mSelectedCourseScene != cs)
+                                    CourseSave.saveStatus = !cs.hasUnsavedChanges;
+
+                                mCurrentCourseName = cs.course.GetName();
+                                mSelectedCourseScene = cs;
+                                LevelViewport._courseScene = cs;
+
+                                cs.hasUnsavedChanges = !CourseSave.saveStatus;
+
+                                cs.DrawUI(gl, delta);
+                                ImGui.EndTabItem();
+                            }
+
+                            if (!open)
+                                courseToClose = cs;
+                        }
+                        ImGui.EndTabBar();
+                    }
+                }
+                ImGui.End();
+
+                csSwitch = null;
             }
 
-            if(EditorMode.editMode != "")
+            if (courseToClose != null)
             {
-
-                if (EditorMode.editMode == "Collision")
+                var cs = courseToClose;
+                Task.Run(async () =>
                 {
-                    collisionEditor.Draw(mGLTaskScheduler, delta);
-                }
+                    if (await TryCloseCourse())
+                        closeCourse(cs); 
+                });
 
             }
 
@@ -889,18 +931,17 @@ namespace Fushigi.ui
 
             mModalHost.DrawHostedModals();
 
-            //Update viewport from any framebuffers being used
             if (reloadIni)
             {
                 ImGui.LoadIniSettingsFromDisk("res/imgui-default.ini");
                 reloadIni = false;
             }
 
-
             gl.Viewport(mWindow.FramebufferSize);
 
             /* render our ImGUI controller */
             controller.Render();
+
         }
 
         public Task<(bool wasClosed, TResult result)> ShowPopUp<TResult>(IPopupModal<TResult> modal,
@@ -917,7 +958,7 @@ namespace Fushigi.ui
         public static string? mCurrentCourseName;
         public static string mCurrentLevelName = "";
         CourseScene? mSelectedCourseScene;
-        CollisionEditor? collisionEditor = new CollisionEditor();
+        List<CourseScene> courseScenes = new();
         bool mIsShowPreferenceWindow = false;
         public static float backupSize;
         private bool showShortcuts;

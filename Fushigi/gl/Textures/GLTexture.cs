@@ -79,12 +79,11 @@ namespace Fushigi.gl
             var dest_format = InternalFormat.Rgba;
 
             texture.Bind();
-            gl.GetTexImage(texture.Target, 0, texture.PixelFormat, texture.PixelType, buffer.AsSpan());
+            gl.GetTexImage(texture.Target, 0, PixelFormat.Rgba, PixelType.UnsignedByte, buffer.AsSpan());
 
             //Use srgb if enabled
             //We only need to check RGBA and BC6 for ASTC copies
-            if (texture.InternalFormat == InternalFormat.SrgbAlpha ||
-                texture.InternalFormat == InternalFormat.CompressedSrgbAlphaBptcUnorm)
+            if (texture.InternalFormat.ToString().Contains("Srgb"))
             {
                 dest_format = InternalFormat.SrgbAlpha;
             }

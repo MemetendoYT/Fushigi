@@ -9,7 +9,7 @@ namespace Fushigi.gl
     public class GLShader : GLObject, IDisposable
     {
         public Dictionary<string, UniformType> UniformInfo = new Dictionary<string, UniformType>();
-
+        private Dictionary<string, int> uniformLocations = new();
         private GL _gl;
 
         public GLShader(GL gl) : base(gl.CreateProgram())
@@ -62,7 +62,7 @@ namespace Fushigi.gl
             for (int i = 0; i < activeUniforms; i++)
             {
                 string name = _gl.GetActiveUniform(ID, (uint)i, out int size, out UniformType type);
-                int location = _gl.GetUniformLocation(ID, name);
+                int location = GetLocation(name);
 
                 if (!UniformInfo.ContainsKey(name))
                     UniformInfo.Add(name, type);
@@ -88,7 +88,7 @@ namespace Fushigi.gl
 
         public void SetUniform(string name, int value)
         {
-            int location = _gl.GetUniformLocation(ID, name);
+            int location = GetLocation(name);
             if (location == -1)
             {
                 return;
@@ -98,7 +98,7 @@ namespace Fushigi.gl
 
         public void SetUniform(string name, Vector4 value)
         {
-            int location = _gl.GetUniformLocation(ID, name);
+            int location = GetLocation(name);
             if (location == -1)
             {
                 return;
@@ -109,7 +109,7 @@ namespace Fushigi.gl
         public unsafe void SetUniform(string name, Matrix4x4 value)
         {
             //A new overload has been created for setting a uniform so we can use the transform in our shader.
-            int location = _gl.GetUniformLocation(ID, name);
+            int location = GetLocation(name);
             if (location == -1)
             {
                 return;
@@ -119,7 +119,7 @@ namespace Fushigi.gl
 
         public void SetUniform(string name, float value)
         {
-            int location = _gl.GetUniformLocation(ID, name);
+            int location = GetLocation(name);
             if (location == -1)
             {
                 return;
@@ -129,7 +129,7 @@ namespace Fushigi.gl
 
         public void SetUniform(string name, Vector3 value)
         {
-            int location = _gl.GetUniformLocation(ID, name);
+            int location = GetLocation(name);
             if (location == -1)
             {
                 return;
@@ -153,6 +153,15 @@ namespace Fushigi.gl
                 Logger.Logger.LogError("GLShader", $"Error compiling shader of type {type}, failed with error {infoLog}");
 
             return handle;
+        }
+        private int GetLocation(string name)
+        {
+            if (uniformLocations.ContainsKey(name))
+                return uniformLocations[name];
+
+            int location = _gl.GetUniformLocation(ID, name);
+            uniformLocations[name] = location;
+            return location;
         }
     }
 }

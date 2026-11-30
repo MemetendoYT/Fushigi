@@ -489,7 +489,7 @@ public class ActorParams
     {
         if (param == "ChildActorSelectName" && actor.mActorChildRef != null)
             DrawChildParameters(actor, param);
-        else if (param == "DVBasePosLocator")
+        else if (actor.mPackName == "DVBasePosLocator")
             DrawDVBasePos(actor, param, CourseScene.activeViewport);
         else
         {

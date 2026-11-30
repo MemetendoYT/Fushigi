@@ -3,6 +3,7 @@ using Fushigi.ui.modal;
 using Fushigi.util;
 using ImGuiNET;
 using Silk.NET.Core;
+using Silk.NET.SDL;
 using System.Numerics;
 using System.Security.AccessControl;
 
@@ -17,26 +18,35 @@ namespace Fushigi.ui.widgets
         public static readonly Dictionary<string, string> ViewingSettings = new Dictionary<string, string>()
         {
             {"Rails", "No Model" },
-            {"BgUnits", "" },
-            {"ForegroundActors", "Dropdown" },
-            {"BackgroundActors", "Dropdown" }
+            {"Terrain", "" },
+            {"Foreground Actors", "Dropdown" },
+            {"Background Actors", "Dropdown" }
         };
 
         private static readonly Dictionary<string, string> ForegroundActors = new Dictionary<string, string>()
         {
-            {"Camera", "No Model"},
             {"Area", "No Model" },
-            {"MapObj", "" },
+            {"Block", "" },
+            {"Camera", "No Model"},
             {"Enemy", "" },
-            {"Object", ""},
-            {"Block", ""},
-            {"Tag", "" }
+            {"Event", "" },
+            {"Item", "" },
+            {"MapObj", "" },
+            {"None", "" },
+            {"Object", "" },
+            {"Sound", "No Model" },
+            {"Tag", "" },
+            {"Unit", "" },
+            {"WMap", "" },
+            {"WObj", "" },
+            {"WorldMap", "" }
         };
 
         private static readonly Dictionary<string, string> BackgroundActors = new Dictionary<string, string>()
         {
+            {"Cloud", "" },
+            {"EDV", ""},
             {"DV", "" },
-            {"Cloud", "" }
         };
 
         public static void DrawDropdown(Dictionary<string, string> DropDownObjects, string ObjectName)
@@ -109,7 +119,7 @@ namespace Fushigi.ui.widgets
                     case "Actor":
                         AddToList(objectName, visibilityList);
                         break;
-                    case "BgUnits":
+                    case "Terrain":
                         if (listToUse == "Model")
                             AddToList(objectName + "_model", HiddenAll);
                         else
@@ -136,11 +146,8 @@ namespace Fushigi.ui.widgets
         public static void Draw(ref bool continueDisplay)
         {
             ImGui.SetNextWindowSize(new Vector2(500 * MainWindow.dpiScale, 500 * MainWindow.dpiScale), ImGuiCond.Once);
-            if (ImGui.Begin("Visibility Options", ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoNavInputs))
+            if (ImGui.Begin("Visibility Options", ref continueDisplay, ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoNavInputs))
             {
-                if (ImGui.Button("Close"))
-                    continueDisplay = false;
-
                 if (ImGui.BeginTable("ActorVisibility", 3, ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.RowBg))
                 {
                     ImGui.TableNextRow();
@@ -163,10 +170,10 @@ namespace Fushigi.ui.widgets
 
                             switch (setting.Key)
                             {
-                                case "ForegroundActors":
+                                case "Foreground Actors":
                                     DrawParentIcon(ForegroundActors, "ForegroundActors");
                                     break;
-                                case "BackgroundActors":
+                                case "Background Actors":
                                     DrawParentIcon(BackgroundActors, "BackgroundActors");
                                     break;
 
@@ -177,10 +184,10 @@ namespace Fushigi.ui.widgets
                             {
                                 switch (setting.Key)
                                 {
-                                    case "ForegroundActors":
+                                    case "Foreground Actors":
                                         DrawDropdown(ForegroundActors, "Actor");
                                         break;
-                                    case "BackgroundActors":
+                                    case "Background Actors":
                                         DrawDropdown(BackgroundActors, "Actor");
                                         break;
 
@@ -221,7 +228,6 @@ namespace Fushigi.ui.widgets
                         ImGui.TableSetColumnIndex(0);
                         ImGui.Text(setting.Key);
 
-
                         ImGui.TableSetColumnIndex(1);
 
                         var visibilityList = HiddenAll;
@@ -256,7 +262,7 @@ namespace Fushigi.ui.widgets
                     AddToList("Rails", HiddenAll);
                      CourseRail.ShowRails = !CourseRail.ShowRails;
                     break;
-                  case "ForegroundActors":
+                  case "Foreground Actors":
                     AddToList(objectToHide + "_tag", HiddenAll);
                     AddToList(objectToHide + "_model", HiddenAll);
                     foreach (var objects in ForegroundActors)
@@ -266,7 +272,7 @@ namespace Fushigi.ui.widgets
                             AddToList(objects.Key, LevelViewport.HiddenModels);
                     }
                     break;
-                case "BackgroundActors":
+                case "Background Actors":
                     AddToList(objectToHide + "_tag", HiddenAll);
                     AddToList(objectToHide + "_model", HiddenAll);
                     foreach (var objects in BackgroundActors)
@@ -276,7 +282,7 @@ namespace Fushigi.ui.widgets
                             AddToList(objects.Key, LevelViewport.HiddenModels);
                     }
                     break;
-                case "BgUnits":
+                case "Terrain":
                     AddToList(objectToHide + "_tag", HiddenAll);
                     AddToList(objectToHide + "_model", HiddenAll);
                     break;

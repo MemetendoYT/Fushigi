@@ -26,9 +26,13 @@ public class Search
     public static string mSelectedLayer;
 
     private static List<string> translatedActors = new();
+
+    public static List<string> ActorTypes = Enum.GetNames<CourseActorType>().ToList();
+    public static Dictionary<string, bool> ActorTypeEnabled = new Dictionary<string, bool>();
+    public static bool initActorTypes = false;
     internal static void layerSearch(string[] layers, int callFrom, CourseScene cs)
     {
-        var mLayersVisibility = CourseScene.mLayersVisibility;
+        var mLayersVisibility = cs.mLayersVisibility;
         bool isSearch = !string.IsNullOrWhiteSpace(mLayerSearch);
         const int MaxLayerCount = 10;
         int layerCount = 0;
@@ -91,9 +95,15 @@ public class Search
     }
     internal static void ActorSearch(CourseScene cs)
     {
-        var ActorTypes = CourseScene.ActorTypes;
-        var mLayersVisibility = CourseScene.mLayersVisibility;
-        var ActorTypeEnabled = CourseScene.ActorTypeEnabled;
+        if(!initActorTypes) { 
+            initActorTypes = true;
+            ActorTypes.Add("Custom");
+            ActorTypes.Sort();
+            foreach (var actor in ActorTypes)
+                ActorTypeEnabled[actor] = true;
+        }
+
+        var mLayersVisibility = cs.mLayersVisibility;
         ImGuiTableFlags flags = ImGuiTableFlags.BordersInnerV;
 
         int columnCount = 1;
@@ -106,8 +116,8 @@ public class Search
             flags |= ImGuiTableFlags.Resizable;
 
             ImGui.SameLine();
-            var paletteFlag = ImGuiComboFlags.NoArrowButton | ImGuiComboFlags.WidthFitPreview | ImGuiComboFlags.HeightLarge;
-            if (ImGui.BeginCombo($"##ActorFilter", "  Filter  ", paletteFlag))
+            var filterFlag = ImGuiComboFlags.NoArrowButton | ImGuiComboFlags.WidthFitPreview | ImGuiComboFlags.HeightLarge;
+            if (ImGui.BeginCombo($"##ActorFilter", "  Filter  ", filterFlag))
             {
                 if (ImGui.Button("All", new Vector2(ImGui.GetColumnWidth(), 25 * MainWindow.dpiScale)))
                 {
@@ -250,7 +260,7 @@ public class Search
 
     internal static void DrawLayerSearch(CourseScene cs)
     {
-        var mLayersVisibility = CourseScene.mLayersVisibility;
+        var mLayersVisibility = cs.mLayersVisibility;
         ImGui.InputText("##LayerSearch", ref mLayerSearch, 0x100);
         ImGui.BeginChild("ActorScroll", ImGui.GetContentRegionAvail());
 

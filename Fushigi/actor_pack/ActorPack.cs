@@ -306,10 +306,8 @@ namespace Fushigi
             var file = GetPathGyml(this.GamePhysicsRef.mPath);
             var dat = sarc.OpenFile(file);
             this.ControllerPath = BymlSerialize.Deserialize<ControllerSetParam>(dat);
-            
-            while (!string.IsNullOrEmpty(this.ControllerPath.parent) &&
-            (this.ControllerPath.ShapeNamePathAry == null ||
-            ((this.ControllerPath.mRigids?.Count ?? this.ControllerPath.mEntity?.Count ?? this.ControllerPath.mSensor?.Count ?? 0) == 0)))
+
+            while (!string.IsNullOrEmpty(this.ControllerPath.parent))
             {
                 file = GetPathGyml(this.ControllerPath.parent);
                 dat = sarc.OpenFile(file);

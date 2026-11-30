@@ -40,13 +40,8 @@ namespace Fushigi.ui.widgets
             ImGui.SetNextWindowSize(new Vector2(500 * MainWindow.dpiScale, 500 * MainWindow.dpiScale), ImGuiCond.Once);
 
             // Window
-            if (ImGui.Begin("Talking Flower Voicelines", ImGuiWindowFlags.NoCollapse))
+            if (ImGui.Begin("Talking Flower Voicelines", ref continueDisplay, ImGuiWindowFlags.NoCollapse))
             {
-
-                // Close Button
-                if (ImGui.Button("Close"))
-                    continueDisplay = false;
-
                 var actors = ctx.GetSelectedObjects<CourseActor>().ToArray();
                 FlowerSelected = actors.Any(actor => actor.mPackName.StartsWith("ObjectTalkingFlower"));
 

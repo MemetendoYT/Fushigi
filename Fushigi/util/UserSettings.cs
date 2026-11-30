@@ -22,21 +22,17 @@ namespace Fushigi.util
             public Dictionary<string, string> ModPaths;
             public List<string> RecentCourses;
             public bool UseGameShaders;
-            public bool RenderCustomModels;
             public bool UseAstcTextureCache;
             public bool HideDeletingLinkedActorsPopup;
-            public bool UseNewCamera;
             public bool EnableTranslation;
             public bool PrivateDRPC;
             public string Theme;
-            //public int ShaderSettings;
             public bool romfsReload;
             public bool allowRomfsReload;
             public bool ClickDuplicate;
             public bool dpiOverride = false;
             public float dpiVal = 1.0f;
             public bool UseShaderErrors;
-            public string BootupSkin = "";
 
             public Settings()
             {
@@ -45,11 +41,9 @@ namespace Fushigi.util
                 ModPaths = [];
                 RomFSModPath = "";
                 RecentCourses = new List<string>(MaxRecents) { };
-                RenderCustomModels = false;
                 UseGameShaders = false;
                 UseAstcTextureCache = false;
                 HideDeletingLinkedActorsPopup = false;
-                UseNewCamera = true;
                 EnableTranslation = true;
                 Theme = "Theme";
                 romfsReload = false;
@@ -58,7 +52,6 @@ namespace Fushigi.util
                 dpiOverride = false;
                 dpiVal = 1.0f;
                 UseShaderErrors = false;
-                BootupSkin = "";
             }
         }
 
@@ -94,20 +87,10 @@ namespace Fushigi.util
         public static bool UseAstcTextureCache() => AppSettings.UseAstcTextureCache;
         public static bool HideDeletingLinkedActorsPopup() => AppSettings.HideDeletingLinkedActorsPopup;
 
-        public static bool RenderCustomModels() => AppSettings.RenderCustomModels;
-
         public static void SetGameShaders(bool value)
         {
             AppSettings.UseGameShaders = value;
             Save(); //save setting
-        }
-
-        public static void SetRenderCustomModels(bool value)
-        {
-            AppSettings.RenderCustomModels = value;
-            Save();
-            BfresCache.Clear();
-
         }
 
         public static void SetAstcTextureCache(bool value)
@@ -134,12 +117,6 @@ namespace Fushigi.util
             Save(); //save setting
         }
 
-        public static void SetUseNewCamera(bool newCamera)
-        {
-            AppSettings.UseNewCamera = newCamera;
-            Save();
-        }
-
         public static void SetBackupFreqMinutes(float minutes)
         {
             AppSettings.BackupFreqMinutes = minutes;
@@ -164,11 +141,6 @@ namespace Fushigi.util
             Save();
         }
 
-        public static bool GetRenderCustomModels()
-        {
-            return AppSettings.RenderCustomModels;
-        }
-
         public static string GetRomFSPath()
         {
             return AppSettings.RomFSPath;
@@ -177,11 +149,6 @@ namespace Fushigi.util
         public static string GetModRomFSPath()
         {
             return AppSettings.RomFSModPath;
-        }
-
-        public static bool GetUseNewCamera()
-        {
-            return AppSettings.UseNewCamera;
         }
 
         public static bool GetEnableTranslation()
@@ -264,17 +231,6 @@ namespace Fushigi.util
         public static void SetUseShaderErrors(bool value)
         {
             AppSettings.UseShaderErrors = value;
-            Save();
-        }
-
-        public static string GetBootupSkin()
-        {
-            return AppSettings.BootupSkin;
-        }
-
-        public static void SetBootupSkin(string value)
-        {
-            AppSettings.BootupSkin = value;
             Save();
         }
 

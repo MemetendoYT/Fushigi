@@ -129,10 +129,10 @@ public class Prefab
                 if (ImGui.IsItemClicked())
                     regeneratePrefabList = true;
 
-                if (Directory.Exists(Prefab.AppDataPath))
+                if (Directory.Exists(AppDataPath))
                 {
                     string[] files = Directory.GetFiles(Prefab.AppDataPath, "*.bcett*");
-                    prefabList(files, true, Prefab.AppDataPath);
+                    prefabList(files, true, AppDataPath, cs);
                 }
                 else
                     ImGui.Text(noPrefabsText);
@@ -141,7 +141,7 @@ public class Prefab
 
             if (ImGui.BeginTabItem("Default Prefabs"))
             {
-                prefabList(resPrefab, false, resPath);
+                prefabList(resPrefab, false, resPath, cs);
                 ImGui.EndTabItem();
             }
 
@@ -149,7 +149,7 @@ public class Prefab
         }
     }
 
-    public static void prefabList(string[] files, bool canDelete, string directory)
+    internal static void prefabList(string[] files, bool canDelete, string directory, CourseScene cs)
     {
         if (ImGui.IsKeyPressed(ImGuiKey.Escape))
             ImGui.SetWindowFocus(null);
@@ -207,7 +207,7 @@ public class Prefab
             //ImGui.PushItemWidth(nameWidth);
 
             if (ImGui.Selectable(prefab, false, ImGuiSelectableFlags.None, new Vector2(nameWidth, rowHeight)))
-                LoadPrefab(prefab, directory);
+                LoadPrefab(prefab, directory, cs);
 
             //ImGui.PopItemWidth();
             //ImGui.EndGroup();
@@ -356,7 +356,7 @@ public class Prefab
     }
 
 
-    public static async void LoadPrefab(string prefab, string directory)
+    internal static async void LoadPrefab(string prefab, string directory, CourseScene cs)
     {
         var viewport = courseScene.activeViewport;
         var area = courseScene.selectedArea;
@@ -370,7 +370,7 @@ public class Prefab
         KeyboardModifier modifier;
         var mSelectedLayer = "PlayArea1";
 
-        if (!CourseScene.mLayersVisibility.ContainsKey(mSelectedLayer))
+        if (!cs.mLayersVisibility.ContainsKey(mSelectedLayer))
         {
             mSelectedLayer = "PlayArea";
             courseScene.AddSelectedLayer(mSelectedLayer);

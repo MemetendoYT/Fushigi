@@ -331,17 +331,6 @@ namespace Fushigi.gl.Bfres
 
             for (int i = 0; i < ShaderModel.Samplers.Count; i++)
             {
-                var slot = i + 1;
-                gl.ActiveTexture(TextureUnit.Texture0 + slot);
-                gl.BindTexture(TextureTarget.Texture2D, 0);
-                gl.BindTexture(TextureTarget.Texture2DArray, 0);
-                gl.BindTexture(TextureTarget.TextureCubeMap, 0);
-                gl.BindTexture(TextureTarget.TextureCubeMapArray, 0);
-                gl.BindTexture(TextureTarget.Texture3D, 0);
-            }
-
-            for (int i = 0; i < ShaderModel.Samplers.Count; i++)
-            {
                 var locationInfo = ShaderProgram.SamplerIndices[i];
                 //Currently only using the vertex and fragment stages
                 if (locationInfo.VertexLocation == -1 && locationInfo.FragmentLocation == -1)

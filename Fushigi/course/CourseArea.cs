@@ -3,17 +3,6 @@ using Fushigi.env;
 using Fushigi.rstb;
 using Fushigi.ui.widgets;
 using Fushigi.util;
-using ImGuiNET;
-using Microsoft.Msagl.Core.ProjectionSolver;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Net.Mime;
-using System.Numerics;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
-using System.Xml.Linq;
 using static Fushigi.course.CourseComment;
 
 namespace Fushigi.course
@@ -205,6 +194,7 @@ namespace Fushigi.course
             {
                 mUnitHolder = new();
             }
+
         }
 
         public BymlArrayNode LoadPrefab(string prefabName, byte[] levelBytes, string objType)
@@ -226,9 +216,6 @@ namespace Fushigi.course
 
         public void SaveStageParam(RSTB resource_table, string dir)
         {
-            if (Course.IsOneAreaCourse)
-                return;
-
             string fileName = mAreaName;
             var stageParamFilePath = Path.Combine(dir, "Stage", "StageParam", $"{fileName}.game__stage__StageParam.bgyml");
             bool noFileFound = !File.Exists(stageParamFilePath);

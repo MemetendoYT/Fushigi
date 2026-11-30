@@ -6,6 +6,7 @@ using Fushigi.ui;
 using Fushigi.ui.widgets;
 using Fushigi.util;
 using ImGuiNET;
+using Microsoft.Msagl.GraphmapsWithMesh;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Threading.Channels;
@@ -180,11 +181,58 @@ namespace Fushigi.course
             mActorParameters = new PropertyDict(actorParameters);
         }
 
+        private static void DrawFluidAreas(ImDrawListPtr drawList, CourseActor actor, Vector2 pos = default, Vector2 rad = default)
+        {
+            string actorName = actor.mPackName;
+
+            uint color = 0;
+            if (actorName.Contains("Water"))
+                color = 0x55FF9933;
+            else if (actorName.Contains("Lava"))
+                color = 0x753333FF;
+            else if (actorName.Contains("Poisonous"))
+                color = 0x75FF007B;
+            else
+                return;
+
+            if (actorName.Contains("Box") || actorName.Contains("AreaSand"))
+            {
+                Vector2 tl = s_actorRectPolygon[0];
+                Vector2 tr = s_actorRectPolygon[1];
+                Vector2 br = s_actorRectPolygon[2];
+                Vector2 bl = s_actorRectPolygon[3];
+
+                drawList.AddQuadFilled(tl, tr, br, bl, color);
+                drawList.AddLine(tl, tr, 0xFFFFFFFF, 3f);
+            }
+            else if (actorName.Contains("Sphere"))
+            {
+                drawList.AddEllipseFilled(pos, rad, color, -actor.mRotation.Z, 0);
+            }
+            else if (actorName.Contains("Tag"))
+            {
+                float screenLeft = ImGui.GetWindowPos().X;
+                float screenRight = ImGui.GetWindowPos().X + ImGui.GetWindowSize().X;
+                float screenBottom = ImGui.GetWindowPos().Y + ImGui.GetWindowSize().Y;
+
+                float surfaceY = s_actorRectPolygon[0].Y;
+
+                Vector2 tl = new Vector2(screenLeft, surfaceY);
+                Vector2 tr = new Vector2(screenRight, surfaceY);
+                Vector2 br = new Vector2(screenRight, screenBottom);
+                Vector2 bl = new Vector2(screenLeft, screenBottom);
+
+                drawList.AddQuadFilled(tl, tr, br, bl, color);
+                drawList.AddLine(tl, tr, 0xFFFFFFFF, 3f);
+            }
+        }
+
         internal static void DrawActorCollision(LevelViewport viewport, CourseAreaEditContext mEditContext, CourseArea mArea)
         {
             const float pointSize = 8.0f;
             foreach (CourseActor actor in mArea.GetActors())
             {
+
                 if (HiddenActors.Contains(actor.mType.ToString()) || actor.isHidden)
                     continue;
 
@@ -322,13 +370,14 @@ namespace Fushigi.course
                                     s_actorRectPolygon[(i + 1) % 4],
                                     color, isHovered ? 2.5f : 1.5f);
                                 }
+                                DrawFluidAreas(viewport.mDrawList, actor);
                                 break;
                             case "sphere":
                                 var pos = viewport.WorldToScreen(System.Numerics.Vector3.Transform(center, transform));
                                 var scale = Matrix4x4.CreateScale(actor.mScale);
                                 Vector2 rad = (viewport.WorldToScreen(System.Numerics.Vector3.Transform(max, scale)) - viewport.WorldToScreen(System.Numerics.Vector3.Transform(min, scale))) / 2;
-                                viewport.mDrawList.AddEllipse(pos, Math.Abs(rad.X), Math.Abs(rad.Y), color, -actor.mRotation.Z, 0, isHovered ? 2.5f : 1.5f);
-
+                                viewport.mDrawList.AddEllipse(pos, new Vector2(Math.Abs(rad.X), Math.Abs(rad.Y)), color, -actor.mRotation.Z, 0, isHovered ? 2.5f : 1.5f);
+                                DrawFluidAreas(viewport.mDrawList, actor, pos, rad);
                                 break;
                         }
                         if (mEditContext.IsSelected(actor))
@@ -345,14 +394,14 @@ namespace Fushigi.course
                                     color, isHovered ? 2.5f : 1.5f);
                                 }
                             }
-                            viewport.mDrawList.AddEllipse(viewport.WorldToScreen(transform.Translation), pointSize * 3, pointSize * 3, color, -actor.mRotation.Z, 4, 2);
+                            viewport.mDrawList.AddEllipse(viewport.WorldToScreen(transform.Translation), new Vector2(pointSize * 3, pointSize * 3), color, -actor.mRotation.Z, 4, 2);
                         }
                     }
 
                     string name = actor.mPackName;
                     isHovered = MathUtil.HitTestConvexPolygonPoint(s_actorRectPolygon, ImGui.GetMousePos());
 
-                    if (name.Contains("Area"))
+                    if (name.Contains("Area") && !name.Contains("Sphere"))
                     {
                         isHovered = MathUtil.HitTestLineLoopPoint(s_actorRectPolygon, 4f,
                             ImGui.GetMousePos());

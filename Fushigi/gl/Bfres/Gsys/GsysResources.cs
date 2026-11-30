@@ -52,6 +52,7 @@ namespace Fushigi.gl.Bfres
         public GLTexture SSAO;
         public GLTexture DepthShadow;
 
+        private EnvironmentBlockExtended lastEnvironment;
         private bool init = false;
 
         public void UpdateViewport(Camera camera)
@@ -70,11 +71,20 @@ namespace Fushigi.gl.Bfres
                 EnvironmentParams.Set(EnvironmentBlock);
         }
 
+        public void ClearEnvironmentCache()
+        {
+            lastEnvironment = null;
+        }
+
         public UniformBlock GetEnvironmentBlock(GsysRenderParameters parameters)
         {
             var env = AreaResourceManager.ActiveArea.GetEnvironmentSet(parameters);
-            if (env != null)
+
+            if (env != null && env != lastEnvironment)
+            {
                 env.Set(EnvironmentBlock);
+                lastEnvironment = env;
+            }
 
             return EnvironmentBlock;
         }

@@ -10,6 +10,8 @@ namespace Fushigi.gl
 {
     public class UniformBlock : BufferObject
     {
+        private static Dictionary<(uint, string), uint> blockIndices = new();
+        private static Dictionary<(uint, uint), uint> blockBindings = new();
         private GL _gl;
 
         public UniformBlock(GL gl) : base(gl, BufferTargetARB.UniformBuffer)
@@ -20,8 +22,12 @@ namespace Fushigi.gl
 
         public void Render(uint programID, string name, int binding = -1)
         {
-            uint index = _gl.GetUniformBlockIndex(programID, name);
-            Render(programID, index, binding);
+            var key = (programID, name);
+
+            if (!blockIndices.ContainsKey(key))
+                blockIndices[key] = _gl.GetUniformBlockIndex(programID, name);
+
+            Render(programID, blockIndices[key], binding);
         }
 
         public void Render(uint programID, uint index, int binding = -1)
@@ -31,7 +37,15 @@ namespace Fushigi.gl
 
             binding = binding != -1 ? binding : (int)index;
 
-            _gl.UniformBlockBinding(programID, index, (uint)binding);
+            var key = (programID, index);
+            bool alreadyLinked = blockBindings.ContainsKey(key) && blockBindings[key] == (uint)binding;
+
+            if (!alreadyLinked)
+            {
+                _gl.UniformBlockBinding(programID, index, (uint)binding);
+                blockBindings[key] = (uint)binding;
+            }
+
             _gl.BindBufferBase(BufferTargetARB.UniformBuffer, (uint)binding, ID);
         }
 

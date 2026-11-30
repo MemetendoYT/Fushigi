@@ -73,8 +73,8 @@ namespace Fushigi.ui.widgets
                    ImGui.SetScrollHereY(1.0f);
                    scrollToBottom = false;
                 }
-                ImGui.End();
             }
+            ImGui.End();
         }
     }
 }
