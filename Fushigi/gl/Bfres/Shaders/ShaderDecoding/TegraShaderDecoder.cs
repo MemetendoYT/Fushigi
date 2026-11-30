@@ -24,6 +24,20 @@ namespace Fushigi.gl.Bfres
             return LoadShaderProgram(gl, controlV, controlF, vertexData, fragData);
         }
 
+        private static string InitializeVertexOutputs(string source)
+        {
+            string defaults = "";
+
+            for (int i = 0; i < 32; i++)
+            {
+                if (source.Contains($"out vec4 out_attr{i};"))
+                    defaults += $"out_attr{i} = vec4(0, 0, 0, 1);\n";
+            }
+
+            int mainStart = source.IndexOf('{', source.IndexOf("void main()")) + 1;
+            return source.Insert(mainStart, defaults);
+        }
+
         public static ShaderInfo LoadShaderProgram(GL gl, Span<byte> vertexControlShader,
                Span<byte> fragControlShader, Span<byte> vertexShader,  Span<byte> fragShader)
         { 
@@ -66,7 +80,9 @@ namespace Fushigi.gl.Bfres
                      DecompileShader(fragShader));
 
             //Load the source to opengl
-            var program = GLShader.FromFilePath(gl, vertPath, fragPath);
+            string vertexSource = InitializeVertexOutputs(File.ReadAllText(vertPath));
+            string fragmentSource = File.ReadAllText(fragPath);
+            var program = GLShader.FromSource(gl, vertexSource, fragmentSource);
             //Cache for reuse
             shader_cache.Add(key, program);
 

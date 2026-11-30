@@ -104,6 +104,7 @@ namespace Fushigi.ui.widgets
                 romfsTouched = true;
 
                 UserSettings.SetRomFSPath(romfs);
+                UserSettings.SetRomfsReload(true);
 
                 if (!RomFS.IsValidRoot(romfs))
                 {

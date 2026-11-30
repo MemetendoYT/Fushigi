@@ -57,7 +57,6 @@ namespace Fushigi.ui.widgets
         public void PreventFurtherRendering() => mIsNoMoreRendering = true;
         public bool dragRelease;
         List<object> newSelection = new();
-        public List<CourseActor> BgUnits = new();
         public static object?[] CopiedObjects = [];
         public static Vector3 CopiedMedianPosition;
         public bool ScreenshotMode;
@@ -329,7 +328,7 @@ namespace Fushigi.ui.widgets
                 }
 
                 if (transformable.mTranslation.X != newX || transformable.mTranslation.Y != newY)
-                    BGUnitRailSceneObj.rebuildUnit(unitRail.mRail.mCourseUnit);
+                    unitRail.mRail.mCourseUnit.UpdateTiles = true;
 
                 transformable.mTranslation.X = newX;
                 transformable.mTranslation.Y = newY;
@@ -535,6 +534,8 @@ namespace Fushigi.ui.widgets
 
                 foreach (var unit in mArea.mUnitHolder.mUnits)
                     BGUnitRailSceneObj.rebuildUnit(unit);
+
+                BGUnitRailSceneObj.rebuildTiles = true;
             }
 
             if ((ImGui.IsKeyPressed(ImGuiKey.Y) && modifiers == KeyboardModifier.CtrlCmd) ||
@@ -544,6 +545,8 @@ namespace Fushigi.ui.widgets
 
                 foreach (var unit in mArea.mUnitHolder.mUnits)
                     BGUnitRailSceneObj.rebuildUnit(unit);
+
+                BGUnitRailSceneObj.rebuildTiles = true;
             }
 
             CourseActor[] selectedActors = areaScene.EditContext.GetSelectedObjects<CourseActor>().ToArray();
@@ -603,18 +606,19 @@ namespace Fushigi.ui.widgets
 
         public void RenderTiles(Camera camera)
         {
+            if (BGUnitRailSceneObj.rebuildTiles)
+            {
+                var actors = mArea.GetActors().ToList();
+                TileBfresRenderFieldA?.DoLoad(this.mArea.mUnitHolder, actors);
+                TileBfresRenderFieldB?.DoLoad(this.mArea.mUnitHolder, actors);
+                BGUnitRailSceneObj.rebuildTiles = false;
+            }
+
             if (!ActorVisibility.HiddenAll.Contains("Terrain_model"))
             {
                 //TODO put this somewhere else and maybe cache this
                 TileBfresRender CreateTileRendererForSkin(SkinDivision division, string skinName)
                 {
-
-                    Console.WriteLine($"Tile skin '{skinName}': " +
-    $"FullHit={CourseScene.SkinTable.GetPackName(skinName, "FullHit")} " +
-    $"HalfHit={CourseScene.SkinTable.GetPackName(skinName, "HalfHit")} " +
-    $"NoHit={CourseScene.SkinTable.GetPackName(skinName, "NoHit")} " +
-    $"Bridge={CourseScene.SkinTable.GetPackName(skinName, "Bridge")}");
-
                     var render = new TileBfresRender(gl,
                         new TileBfresRender.UnitPackNames(
                             FullHit: CourseScene.SkinTable.GetPackName(skinName, "FullHit"),
@@ -623,7 +627,7 @@ namespace Fushigi.ui.widgets
                             Bridge: CourseScene.SkinTable.GetPackName(skinName, "Bridge")
                         ), division);
 
-                    render.Load(this.mArea.mUnitHolder);
+                    render.DoLoad(this.mArea.mUnitHolder, mArea.GetActors().ToList());
                     return render;
                 }
 
@@ -648,17 +652,6 @@ namespace Fushigi.ui.widgets
                     TileBfresRenderFieldB = CreateTileRendererForSkin(SkinDivision.FieldB, (string)mArea.mAreaParams.SkinParam.FieldB);
                 }
 
-
-                if (BGUnitRailSceneObj.rebuildTiles)
-                {
-                    if (TileBfresRenderFieldA is not null)
-                        TileBfresRenderFieldA.DoLoad(this.mArea.mUnitHolder, this.BgUnits);
-
-                    if (TileBfresRenderFieldB is not null)
-                        TileBfresRenderFieldB.DoLoad(this.mArea.mUnitHolder, this.BgUnits);
-
-                    BGUnitRailSceneObj.rebuildTiles = false;
-                }
                 TileBfresRenderFieldA?.Render(gl, camera);
                 TileBfresRenderFieldB?.Render(gl, camera);
             }
@@ -741,12 +734,6 @@ namespace Fushigi.ui.widgets
                             RenderBackgroundAreaLocator(actor, fb);
                             continue;
                         }
-
-                        if (actor.mPackName.Contains("BgUnit") && !BgUnits.Contains(actor))
-                        {
-                            BgUnits.Add(actor);
-                        }
-
                     }
                 }
             }
@@ -1628,6 +1615,7 @@ namespace Fushigi.ui.widgets
                     actor.isHidden = false;
                 }
                 batch.Commit($"{IconUtil.ICON_EYE} Show Hidden Actor");
+                BGUnitRailSceneObj.rebuildTiles = true;
             }
             else if (ImGui.IsKeyPressed(ImGuiKey.H))
             {
@@ -1641,11 +1629,8 @@ namespace Fushigi.ui.widgets
                     actor.isHidden = true;
                 }
                 batch.Commit($"{IconUtil.ICON_EYE_SLASH} Hid Actor");
+                BGUnitRailSceneObj.rebuildTiles = true;
             }
-
-
-
-
 
             if (ImGui.IsKeyPressed(ImGuiKey.Delete) || (ImGui.GetIO().KeyShift && ImGui.IsKeyPressed(ImGuiKey.Backspace)) || deleteContext)
             {
@@ -1665,6 +1650,7 @@ namespace Fushigi.ui.widgets
                     if (selected.Count > 0)
                     {
                         ObjectDeletionRequested?.Invoke(selected);
+                        BGUnitRailSceneObj.rebuildTiles = true;
                         numObjects = 1;
                     }
                     else
@@ -2114,8 +2100,7 @@ namespace Fushigi.ui.widgets
                     if (_courseScene.course.IsWorldMap)
                         CurrentTrans.Z = posVec.Z;
 
-                    foreach (Transformable transformable in mEditContext.GetSelectedObjects<Transformable>())
-                        HandleTranslation(transformable, StartingTrans, CurrentTrans);
+                    HandleTranslation(mEditContext.GetFirstObjectOfType<Transformable>(), StartingTrans, CurrentTrans);
 
                     if (StartingTrans != CurrentTrans)
                         CommitObjectTranslation = true;

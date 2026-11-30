@@ -1,5 +1,6 @@
 ﻿using Fushigi.Byml;
 using Fushigi.Byml.Writer;
+using Fushigi.env;
 using Fushigi.gl;
 using Fushigi.param;
 using Fushigi.ui;
@@ -181,13 +182,17 @@ namespace Fushigi.course
             mActorParameters = new PropertyDict(actorParameters);
         }
 
-        private static void DrawFluidAreas(ImDrawListPtr drawList, CourseActor actor, Vector2 pos = default, Vector2 rad = default)
+        private static void DrawFluidAreas(ImDrawListPtr drawList, CourseActor actor, CourseArea area, Vector2 pos = default, Vector2 rad = default)
         {
             string actorName = actor.mPackName;
 
             uint color = 0;
             if (actorName.Contains("Water"))
-                color = 0x55FF9933;
+            {
+                Vector4 colorValue = area.mInitEnvPalette.EnvColor.Color7.ToVector4();
+                colorValue.W = 0.4f; 
+                color = ImGui.ColorConvertFloat4ToU32(colorValue);
+            }
             else if (actorName.Contains("Lava"))
                 color = 0x753333FF;
             else if (actorName.Contains("Poisonous"))
@@ -370,14 +375,14 @@ namespace Fushigi.course
                                     s_actorRectPolygon[(i + 1) % 4],
                                     color, isHovered ? 2.5f : 1.5f);
                                 }
-                                DrawFluidAreas(viewport.mDrawList, actor);
+                                DrawFluidAreas(viewport.mDrawList, actor, mArea);
                                 break;
                             case "sphere":
                                 var pos = viewport.WorldToScreen(System.Numerics.Vector3.Transform(center, transform));
                                 var scale = Matrix4x4.CreateScale(actor.mScale);
                                 Vector2 rad = (viewport.WorldToScreen(System.Numerics.Vector3.Transform(max, scale)) - viewport.WorldToScreen(System.Numerics.Vector3.Transform(min, scale))) / 2;
                                 viewport.mDrawList.AddEllipse(pos, new Vector2(Math.Abs(rad.X), Math.Abs(rad.Y)), color, -actor.mRotation.Z, 0, isHovered ? 2.5f : 1.5f);
-                                DrawFluidAreas(viewport.mDrawList, actor, pos, rad);
+                                DrawFluidAreas(viewport.mDrawList, actor, mArea, pos, rad);
                                 break;
                         }
                         if (mEditContext.IsSelected(actor))

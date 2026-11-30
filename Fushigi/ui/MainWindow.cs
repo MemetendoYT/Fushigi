@@ -167,7 +167,7 @@ namespace Fushigi.ui
             mWindow.Load += () => WindowManager.RegisterRenderDelegate(mWindow, Render);
             mWindow.Closing += Close;
         }
-        public void ReloadRomfs()
+        public void ReloadRomfs(GL gl)
         {
             if (UserSettings.GetRomfsReload() && UserSettings.GetAllowRomfsReload())
             {
@@ -189,6 +189,7 @@ namespace Fushigi.ui
                                await mModalHost.WaitTick();
                                await mGLTaskScheduler.Schedule(gl => RomFS.SetRoot(romFSPath, gl));
                            });
+                            RomFS.clearBootupPack(gl);
                             await LoadParamDBWithProgressBar(this);
                             Logger.Logger.LogMessage("MainWindow", $"Reload course {mCurrentCourseName}!");
                             await LoadCourseWithProgressBar(mCurrentCourseName);
@@ -836,7 +837,7 @@ namespace Fushigi.ui
 
             /* keep OpenGLs viewport size in sync with the window's size */
             gl.Viewport(mWindow.FramebufferSize);
-            ReloadRomfs();
+            ReloadRomfs(gl);
             gl.ClearColor(.45f, .55f, .60f, 1f);
             gl.Clear((uint)ClearBufferMask.ColorBufferBit);
 

@@ -134,21 +134,6 @@ namespace Fushigi
             if (param.Components == null)
                 return;
 
-            if (this.actor.Contains("ObjectWaterSphere"))
-            {
-                this.ModelInfoRef = new ModelInfo
-                {
-                    parent = "",
-                    mModelName = "SystemWaterDefault",
-                    mFilePath = "SystemWaterDefault",
-                    mModelScale = Vector3.One,
-                    SearchModelKey = "",
-                    IsUseTilingMode = false,
-                    SubModels = new List<ModelInfo.SubModel>()
-                };
-
-        }
-
             foreach (var component in param.Components)
             {
                 string filePath = GetPathGyml((string)component.Value);

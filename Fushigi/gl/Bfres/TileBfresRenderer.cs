@@ -73,16 +73,38 @@ namespace Fushigi.gl.Bfres
                     Ground: materialNames.GetValueOrDefault("Ground") ?? materialNames.GetValueOrDefault("Belt")
                 ));
         }
+        public void ClearTiles()
+        {
+            SolidModel.TileManager.Clear();
+            SemisolidModel.TileManager.Clear();
+            NoCollisionModel.TileManager.Clear();
+            BridgeModel.TileManager.Clear();
+        }
 
+        private void RedrawTiles()
+        {
+            SolidModel.TileManager.UpdateTileParameters();
+            SemisolidModel.TileManager.UpdateTileParameters();
+            NoCollisionModel.TileManager.UpdateTileParameters();
+            BridgeModel.TileManager.UpdateTileParameters();
+        }
+
+        public void DoLoad(CourseUnitHolder unitHolder, List<CourseActor> actors)
+        {
+            ClearTiles();
+            Load(unitHolder);
+            LoadBGUnitActor(actors);
+            RedrawTiles();
+        }
         public void LoadBGUnitActor(List<CourseActor> actors)
         {
             foreach (var actor in actors)
             {
-                if (actor.mActorPack.BgUnitControl.UnitField != this.mSkinDivision.ToString())
+                var control = actor.mActorPack?.BgUnitControl;
+                if (actor.isHidden || control == null || control.UnitField != this.mSkinDivision.ToString())
                     continue;
 
-                Console.WriteLine("running");
-                var typeStr = actor.mActorPack.BgUnitControl.ModelType;
+                var typeStr = control.ModelType;
                 ModelType type = typeStr switch
                 {
                     "FullHit" => ModelType.Solid,
@@ -146,31 +168,9 @@ namespace Fushigi.gl.Bfres
                         }
                     }
                 }
-
-                model.TileManager.UpdateTileParameters();
             }
         }
-        public void ClearTiles()
-        {
-            SolidModel.TileManager.Clear();
-            SemisolidModel.TileManager.Clear();
-            NoCollisionModel.TileManager.Clear();
-            BridgeModel.TileManager.Clear();
-        }
-
-        public void DoLoad(CourseUnitHolder unitHolder, List<CourseActor> actors)
-        {
-            ClearTiles();
-            Load(unitHolder);
-            LoadBGUnitActor(actors);
-
-                //if (activeViewport.BgUnits.Contains(actor))
-                //{
-                //    activeViewport.BgUnits.Remove(actor);
-                //    activeViewport.tileRebuild = true;
-                //}
-        }
-        public void Load(CourseUnitHolder unitHolder)
+        public void Load(CourseUnitHolder unitHolder, List<CourseActor> actors = null)
         {
             foreach (var unit in unitHolder.mUnits)
             {
@@ -219,24 +219,9 @@ namespace Fushigi.gl.Bfres
                                 if (tileIDGround.TryGetValue(out int tileIDGroundValue))
                                     model.TileManager.AddGroundTile(pos, tileIDGroundValue);
                             }
-
-                            //     var bb = new BoundingBox(pos - new Vector3(0.5f), pos + new Vector3(0.5f));
-                            //     if (camera.InFrustum(bb))
-                        }
-
-                        foreach (var (x, y, width, height, type) in subUnit.mSlopes)
-                        {
-                            var bbMin = subUnit.mOrigin + new Vector3(x, y, 0);
-                            var bbMax = bbMin + new Vector3(width, height, 0);
-
-                            var bbTL = new Vector3(bbMin.X, bbMax.Y, 0);
-                            var bbTR = new Vector3(bbMax.X, bbMax.Y, 0);
-                            var bbBL = new Vector3(bbMin.X, bbMin.Y, 0);
-                            var bbBR = new Vector3(bbMax.X, bbMin.Y, 0);
                         }
                     }
                 }
-                model.TileManager.UpdateTileParameters();
             }
         }
 

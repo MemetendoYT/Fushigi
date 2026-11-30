@@ -261,7 +261,7 @@ namespace Fushigi.gl.Bfres
         public void Setup(EnvPalette envPalette, Kind kind = Kind.Obj)
         {
             Reset();
-
+            SetEnvColor(envPalette);
             //Set fog
             switch (kind)
             {

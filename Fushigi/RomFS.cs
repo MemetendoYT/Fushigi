@@ -1,13 +1,10 @@
 ﻿using Fushigi.Bfres;
 using Fushigi.Byml;
-using Fushigi.Byml.Serializer;
 using Fushigi.course;
 using Fushigi.gl.Bfres;
 using Fushigi.Msbt;
-using Fushigi.SARC;
 using Fushigi.util;
 using Silk.NET.OpenGL;
-using System.Linq;
 
 namespace Fushigi
 {
@@ -41,6 +38,14 @@ namespace Fushigi
             SARC.SARC packSarc = new SARC.SARC(new MemoryStream(packbytes));
 
             return mBootUpPack = packSarc;
+        }
+
+        public static void clearBootupPack(GL gl)
+        {
+            Ounce.isOunce = false;
+            mBootUpPack = null;
+            CacheCourseFiles();
+            CacheCourseThumbnails(gl);
         }
 
         public static bool IsValidRoot(string root)
@@ -82,7 +87,6 @@ namespace Fushigi
             if (Ounce.isOunce)
                 path = "Pack/Bootup.Nin_Ounce_NVN2.pack.zs";
             
-
                 Logger.Logger.LogMessage("RomFS", $"GetFileBytes() -- {path}");
             if (Path.Exists(Path.Combine(UserSettings.GetModRomFSPath(), path)))
                 return File.ReadAllBytes(Path.Combine(UserSettings.GetModRomFSPath(), path));

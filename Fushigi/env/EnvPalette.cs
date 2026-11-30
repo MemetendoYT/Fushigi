@@ -404,20 +404,6 @@ namespace Fushigi.env
             public object WeatherType { get; set; }
 
             public object WonderType { get; set; }
-
-
-            public BymlHashTable Serialize()
-            {
-                var table = new BymlHashTable();
-                if (LocationType != null)
-                    table.AddNode(BymlNodeId.String, BymlUtil.CreateNode(LocationType), "LocationType");
-                if (WeatherType != null)
-                    table.AddNode(BymlNodeId.String, BymlUtil.CreateNode(WeatherType), "WeatherType");
-                if (WonderType != null)
-                    table.AddNode(BymlNodeId.String, BymlUtil.CreateNode(WonderType), "WonderType");
-                return table;
-            }
-
         }
         [Serializable]
         public class EnvLightList
