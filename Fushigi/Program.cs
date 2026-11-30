@@ -89,44 +89,6 @@ internal class Program
 
     private static bool TestForNET8()
     {
-        // Ask the .NET version
-        System.Diagnostics.Process cmd = new System.Diagnostics.Process();
-        cmd.StartInfo.FileName = "cmd.exe";
-        cmd.StartInfo.RedirectStandardInput = true;
-        cmd.StartInfo.RedirectStandardOutput = true;
-        cmd.StartInfo.CreateNoWindow = true;
-        cmd.StartInfo.UseShellExecute = false;
-        cmd.Start();
-
-        cmd.StandardInput.WriteLine("dotnet --list-sdks");
-        cmd.StandardInput.Flush();
-        cmd.StandardInput.Close();
-        cmd.WaitForExit();
-        string getVersion = cmd.StandardOutput.ReadToEnd();
-
-        string[] versions = getVersion.Split("--list-sdks\r\n")[1].Split("\r\n");
-
-        foreach (string version in versions)
-        {
-            try
-            {
-                int verionNumber = Int32.Parse(version.Split(".")[0]);
-
-                if (verionNumber != 8)
-                {
-                    continue;
-                }
-                else
-                {
-                    return true;
-                }
-            }
-            catch
-            {
-
-            }
-        }
-
-        return false;
+        return Environment.Version.Major >= 8;
     }
 }
