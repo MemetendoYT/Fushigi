@@ -200,7 +200,7 @@ namespace Fushigi.course
             else
                 return;
 
-            if (actorName.Contains("Box") || actorName.Contains("AreaSand"))
+            if (actorName.Contains("Box"))
             {
                 Vector2 tl = s_actorRectPolygon[0];
                 Vector2 tr = s_actorRectPolygon[1];

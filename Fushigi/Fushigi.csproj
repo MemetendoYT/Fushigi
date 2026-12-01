@@ -53,9 +53,6 @@
   </ItemGroup>
 
   <ItemGroup>
-	<None Include="res\ActorIcons\*.*">
-		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-	</None>
 	<None Include="res\prefabs\*.*">
 		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
 	</None>

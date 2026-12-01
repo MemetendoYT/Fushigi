@@ -69,23 +69,9 @@ namespace Fushigi
             }
         }
 
-        public string GetModelName()
-        {
-            return ModelInfoRef?.mModelName ?? DrawArrayModelInfoRef?.mModelName ?? "";
-            // if (ModelInfoRef != null) return ModelInfoRef.mModelName;
-            // if (DrawArrayModelInfoRef != null) return DrawArrayModelInfoRef.mModelName;
-
-            // return "";
-        }
-
-
         public string GetModelFileName()
         {
             return ModelInfoRef?.mFilePath ?? DrawArrayModelInfoRef?.mFilePath ?? "";
-            // if (ModelInfoRef != null) return ModelInfoRef.mFilePath;
-            // if (DrawArrayModelInfoRef != null) return DrawArrayModelInfoRef.mFilePath;
-
-            // return "";
         }
 
         private void Load(string path)

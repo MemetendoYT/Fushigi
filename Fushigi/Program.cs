@@ -17,15 +17,7 @@ internal class Program
 
     private static void Main(string[] args)
     {
-        if(RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-        {
-            Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine(".NET 8 found.");
-            Console.ResetColor();
-
-            RunFushigi();
-        }
-        else if (TestForNET8())
+        if (TestForNET8())
         {
             Console.ForegroundColor = ConsoleColor.Green;
             Console.WriteLine(".NET 8 found.");
@@ -85,8 +77,6 @@ internal class Program
 
         Logger.CloseLogger();
     }
-
-
     private static bool TestForNET8()
     {
         return Environment.Version.Major >= 8;
