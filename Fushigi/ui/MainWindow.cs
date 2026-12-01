@@ -347,8 +347,11 @@ namespace Fushigi.ui
                 shouldShowWelcomeDialog = false;
             }
 
-             if(shouldShowWelcomeDialog)
+            if (shouldShowWelcomeDialog)
+            {
                 await WelcomeMessage.ShowDialog(this);
+                OpenCourse();
+            }
         }
         public async Task reloadAfterAreaReset()
         {
@@ -599,6 +602,22 @@ namespace Fushigi.ui
             style.Colors[(int)ImGuiCol.TabDimmedSelected] = blue;
         }
 
+        public void OpenCourse()
+        {
+            Task.Run(async () =>
+            {
+                string? selectedCourse = await CourseSelect.ShowDialog(this, mCurrentCourseName);
+
+                if (selectedCourse is null || mCurrentCourseName == selectedCourse)
+                    return;
+
+                mCurrentCourseName = selectedCourse;
+                Logger.Logger.LogMessage("MainWindow", $"Selected course {mCurrentCourseName}!");
+                await LoadCourseWithProgressBar(mCurrentCourseName);
+                UserSettings.AppendRecentCourse(mCurrentCourseName);
+                CourseSave.saveStatus = true;
+            }).ConfigureAwait(false); //fire and forget
+        }
         void DrawMainMenu()
         {
             if (ImGui.BeginMainMenuBar())
@@ -635,19 +654,7 @@ namespace Fushigi.ui
                     {
                         if (ImGui.MenuItem("Open Course"))
                         {
-                            Task.Run(async () =>
-                            {
-                                string? selectedCourse = await CourseSelect.ShowDialog(this, mCurrentCourseName);
-
-                                if (selectedCourse is null || mCurrentCourseName == selectedCourse)
-                                    return;
-
-                                    mCurrentCourseName = selectedCourse;
-                                    Logger.Logger.LogMessage("MainWindow", $"Selected course {mCurrentCourseName}!");
-                                    await LoadCourseWithProgressBar(mCurrentCourseName);
-                                    UserSettings.AppendRecentCourse(mCurrentCourseName);
-                                    CourseSave.saveStatus = true;
-                            }).ConfigureAwait(false); //fire and forget
+                            OpenCourse();
                         }
 
                         // Reload Course

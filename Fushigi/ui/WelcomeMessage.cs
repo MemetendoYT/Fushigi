@@ -25,15 +25,23 @@ namespace Fushigi.ui
                     ImGui.SetCursorPosX(centerX);
                     ImGui.Image((IntPtr)FushigiLogo.ID, imgSize);
                     ImGui.Dummy(new Vector2(0, 30));
-                    ImGui.SetCursorPosX(centerX);
-                    ImGui.Text("Welcome to Fushigi");
-                    ImGui.SetCursorPosX(centerX);
-                    ImGui.Text("The Super Mario Bros. Wonder Level Editor");
+
+                    string title = "Welcome to Fushigi";
+                    ImGui.SetCursorPosX((ImGui.GetWindowWidth() - ImGui.CalcTextSize(title).X) * 0.5f);
+                    ImGui.Text(title);
+
+                    string subtitle = "The Super Mario Bros. Wonder Level Editor";
+                    ImGui.SetCursorPosX((ImGui.GetWindowWidth() - ImGui.CalcTextSize(subtitle).X) * 0.5f);
+                    ImGui.Text(subtitle);
                 }
                 else if (pageNumb == 1)
                 {
-                    ImGui.Text("Setup your romfs mr stinky fart");
+                    ImGui.Text("Setup RomFS Paths:");
                     Preferences.DrawSettings(mModalHost, mGLTaskScheduler);
+                }
+                else if (pageNumb == 2)
+                {
+                    ImGui.Text("(Will add more options here)");
                 }
 
                 float buttonHeight = ImGui.GetFrameHeight();
@@ -65,7 +73,6 @@ namespace Fushigi.ui
                 }
                 else if (pageNumb == 2)
                 {
-                    ImGui.Text("Shit your pants");
                     if (ImGui.Button("Next", nextSize))
                         promise.SetResult(new Void());
                 }

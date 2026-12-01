@@ -7,8 +7,6 @@ using Fushigi.ui.modal;
 using Fushigi.util;
 using ImGuiNET;
 using Silk.NET.OpenGL;
-using Silk.NET.SDL;
-using System.IO;
 using System.Numerics;
 using static Fushigi.env.EnvPalette;
 
@@ -18,20 +16,18 @@ namespace Fushigi.ui.widgets
     {
         private AreaParam AreaParam;
         private EnvPalette EnvPalette;
-        private string Label;
-
         public EnvPaletteWindow() { }
 
         public static bool hasInitialized = false;
         private GL _gl;
-        bool showTop = false;
-        bool showBottom = false;
         private string activeCurveEditor = null;
-        public EnvPalette.EnvSkyLut CurrentLut;
+        public EnvSkyLut CurrentLut;
+        private Dictionary<string, AglCurveEditor> CurveEditors = new();
+        private string section;
 
         private static readonly Dictionary<string, string> LocationType = new Dictionary<string, string>()
         {
-            { "None", "None" },
+            { "None", "" },
             { "Desert", "Desert" },
             { "White Desert", "WhiteDesert" },
             { "UnderWater", "UnderWater" },
@@ -57,7 +53,7 @@ namespace Fushigi.ui.widgets
 
         private static readonly Dictionary<string, string> WeatherType = new Dictionary<string, string>()
         {
-            { "None", "None" },
+            { "None", "" },
             { "Rain", "Rain" },
             { "Honey Drip", "HoneyRain" },
             { "Slime Drip", "GelRain" },
@@ -77,7 +73,7 @@ namespace Fushigi.ui.widgets
 
         private static readonly Dictionary<string, string> WonderType = new Dictionary<string, string>()
         {
-            { "None", "None" },
+            { "None", "" },
             { "Default", "Default" },
             { "LastWonderKoppaJr", "LastWonderKoppaJr" },
             { "OPDemoKoopaCastleWonder", "OPDemoKoopaCastleWonder" },
@@ -480,27 +476,13 @@ namespace Fushigi.ui.widgets
 
         }
 
-        bool CanTransition(string fromName, string toName)
-        {
-
-            var temp = new EnvPalette(toName);
-
-            if (temp.Emission == null || EnvPalette.Emission != null)
-                return false;
-
-            if (temp.Rim == null || EnvPalette.Rim != null)
-                return false;
-
-            return true;
-        }
-
         private void RenderInfoUI()
         {
             string value = "";
             if (EnvPalette.Info == null)
             {
                 if (ImGui.Button("Add Info"))
-                    EnvPalette.Info = new EnvPalette.EnvInfo();
+                    EnvPalette.Info = new EnvInfo();
             }
             else
             {
@@ -510,44 +492,19 @@ namespace Fushigi.ui.widgets
                     return;
                 }
 
-
-
-                if (EnvPalette.Info.LocationType == null)
-                {
-                    value = "None";
-                    EnvPalette.Info.LocationType = "None";
-                }
-                else
-                    value = EnvPalette.Info.LocationType.ToString();
-
-                int index = LocationType.Values.ToList().IndexOf(value);
+                var locationType = Ounce.Convert(EnvPalette.Info.LocationType, Ounce.LocationTypes);
+                int index = LocationType.Values.ToList().IndexOf(locationType);
                 ImGui.Text("Location Type");
                 if (ImGui.Combo("##LocationType", ref index, LocationType.Keys.ToArray(), LocationType.Count(), 10))
                     EnvPalette.Info.LocationType = LocationType.Values.ToArray()[index];
 
-
-                if (EnvPalette.Info.WeatherType == null)
-                {
-                    value = "None";
-                    EnvPalette.Info.WeatherType = "None";
-                }
-                else
-                    value = (string)EnvPalette.Info.WeatherType;
-
+                var weatherType = Ounce.Convert(EnvPalette.Info.WeatherType, Ounce.WeatherTypes);
                 index = WeatherType.Values.ToList().IndexOf(value);
                 ImGui.Text("Weather Type");
                 if (ImGui.Combo("##WeatherType", ref index, WeatherType.Keys.ToArray(), WeatherType.Count(), 10))
                     EnvPalette.Info.WeatherType = WeatherType.Values.ToArray()[index];
 
-                if (EnvPalette.Info.WonderType == null)
-                {
-                    value = "None";
-                    EnvPalette.Info.WonderType = "None";
-                }
-                else
-                    value = (string)EnvPalette.Info.WonderType;
-
-
+                var wonderType = Ounce.Convert(EnvPalette.Info.WonderType, Ounce.WonderTypes);
                 index = WonderType.Values.ToList().IndexOf(value);
                 ImGui.Text("Wonder Type");
                 if (ImGui.Combo("##WonderType", ref index, WonderType.Keys.ToArray(), WonderType.Count(), 10))
@@ -980,24 +937,6 @@ namespace Fushigi.ui.widgets
 
             ImGui.NextColumn();
         }
-
-        static System.Numerics.Vector3 GetDirectionalVector(float latitude, float longitude)
-        {
-            // Convert latitude and longitude from degrees to radians
-            float latRad = latitude * MathUtil.Deg2Rad;
-            float lonRad = longitude * MathUtil.Deg2Rad;
-
-            float x = MathF.Cos(latRad) * MathF.Sin(lonRad);
-            float y = MathF.Sin(latRad);
-            float z = MathF.Cos(latRad) * MathF.Cos(lonRad);
-
-            var dir = new System.Numerics.Vector3(x, y, z);
-            return System.Numerics.Vector3.Normalize(-dir);
-        }
-
-        public void RenderPostEffectUI()
-        {
-        }
         public void RenderCurveEditor(string label)
         {
             ImGui.SetNextWindowSize(new Vector2(500 * MainWindow.dpiScale, 500 * MainWindow.dpiScale), ImGuiCond.Once);
@@ -1042,22 +981,17 @@ namespace Fushigi.ui.widgets
     
         }
 
-        private bool open_popup = false;
-        private string popup_lut = "";
-        private Dictionary<string, AglCurveEditor> CurveEditors = new();
-        private string section;
-
-        public EnvPalette.EnvSkyLut RenderSkyboxLUTUI(string label, EnvPalette.EnvSkyLut lut)
+        public EnvSkyLut RenderSkyboxLUTUI(string label, EnvSkyLut lut)
         {
             if (lut == null)
             {
                 if (ImGui.Button($"Add {label}"))
                 {
-                    lut = new EnvPalette.EnvSkyLut
+                    lut = new EnvSkyLut
                     {
-                        ColorBegin = new EnvPalette.Color(new Vector4(0f, 0f, 0f, 1f)),
-                        ColorMiddle = new EnvPalette.Color(new Vector4(0f, 0f, 0f, 1f)),
-                        ColorEnd = new EnvPalette.Color(new Vector4(0f, 0f, 0f, 1f)),
+                        ColorBegin = new Color(new Vector4(0f, 0f, 0f, 1f)),
+                        ColorMiddle = new Color(new Vector4(0f, 0f, 0f, 1f)),
+                        ColorEnd = new Color(new Vector4(0f, 0f, 0f, 1f)),
                         UseMiddleColor = false,
                         Curve = new EnvSkyLutCurve
                         {

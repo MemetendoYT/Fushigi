@@ -3,11 +3,6 @@ using System.Text.RegularExpressions;
 
 public class FushigiConstants
 {
-    readonly string[] mViewMode = [
-          "View All Actors",
-            "View Normal Actors",
-            "View Wonder Actors"];
-
     public static readonly string[] mLinkTypes = [
         "BasicSignal",
             "Create",
