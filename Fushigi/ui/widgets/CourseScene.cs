@@ -96,7 +96,7 @@ namespace Fushigi.ui.widgets
         CourseLink? mSelectedGlobalLink = null;
         internal bool hasUnsavedChanges;
 
-
+        public List<string> resourceFiles = new List<string>();
         #endregion
 
         public Course GetCourse()
@@ -133,11 +133,16 @@ namespace Fushigi.ui.widgets
             }
         }
 
+        public void Dispose()
+        {
+            foreach (var viewport in viewports.Values)
+                viewport.Dispose();
+        }
+
         public async Task PrepareResourcesLoad(GLTaskScheduler glScheduler,
             IProgress<(string operationName, float? progress)> progress)
         {
             //Check what files are needed to load/unload by area
-            List<string> resourceFiles = new List<string>();
             foreach (var area in course.GetAreas())
             {
                 foreach (var actor in area.GetActors())
@@ -149,24 +154,6 @@ namespace Fushigi.ui.widgets
             }
             //All resource files to load
             resourceFiles = resourceFiles.Distinct().Where(x => !string.IsNullOrEmpty(x)).ToList();
-            //Unload any unused resources in the cache
-            //BfresTextureRender.clearTextures();
-            //List<string> removed = [];
-            //foreach (var bfres in BfresCache.Cache)
-            //{
-            //    //Not currently used by area, dispose
-            //    if (!resourceFiles.Contains(bfres.Key))
-            //    {
-            //        if (bfres.Value.IsCompleted)
-            //            bfres.Value.Result?.Dispose();
-
-            //        removed.Add(bfres.Key);
-
-            //    }
-            //}
-
-            //foreach (var bfres in removed)
-            //    BfresCache.Cache.Remove(bfres);
 
             //Load all used resources
             for (int i = 0; i < resourceFiles.Count; i++)
@@ -549,7 +536,6 @@ namespace Fushigi.ui.widgets
                             io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
 
                         var size = ImGui.GetContentRegionAvail();
-
                         var drawPos = ImGui.GetCursorScreenPos();
                         ImGui.SetCursorScreenPos(drawPos);
 
@@ -1017,8 +1003,13 @@ namespace Fushigi.ui.widgets
 
             var widgetSize = ImGui.GetContentRegionAvail();
 
-            if(widgetSize.X != 0 || widgetSize.Y != 0) 
-                ImGui.InvisibleButton("MiniMapWidget", widgetSize);
+            if (widgetSize.X <= 0 || widgetSize.Y <= 0)
+            {
+                ImGui.End();
+                return;
+            }
+
+            ImGui.InvisibleButton("MiniMapWidget", widgetSize);
 
             bool isActive = ImGui.IsItemActive();
             bool isHovered = ImGui.IsItemHovered();
@@ -3162,7 +3153,7 @@ namespace Fushigi.ui.widgets
 
                                         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetStyle().FramePadding.X);
 
-                                        if (mSelectedActor.mPackName == "BackgroundAreaLocator" && destActor.mPackName == "CameraArea")
+                                        if (mSelectedActor.mPackName == "BackgroundAreaLocator" && destActor?.mPackName == "CameraArea")
                                         {
                                             mSelectedActor.backgroundActor = destActor;
                                             var area = course.GetAreaByHash(destActor.mAreaHash);

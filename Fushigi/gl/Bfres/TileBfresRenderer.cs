@@ -65,6 +65,7 @@ namespace Fushigi.gl.Bfres
             var materialNames = bgUnitInfo.GetMaterialNames().ToDictionary(x => Ounce.Convert(x.Key, Ounce.ActorNames), x => x.Value);
        
             var render = new BfresRender(BfresCache.Load(gl, modelInfo.bfresName));
+            BfresCache.Cache.Remove(modelInfo.bfresName);
             var model = render.Models[modelInfo.modelName];
 
             return new Model(gl, render, model, new MaterialNames(

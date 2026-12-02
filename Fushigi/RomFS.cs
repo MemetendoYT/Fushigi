@@ -59,7 +59,6 @@ namespace Fushigi
                 Directory.Exists(Path.Combine(root, "GameData")) &&
                 Directory.Exists(Path.Combine(root, "Bake")) &&
                 Directory.Exists(Path.Combine(root, "CameraAnimation"));
-
         }
 
         public static Dictionary<string, WorldEntry> GetCourseEntries()

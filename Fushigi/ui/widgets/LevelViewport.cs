@@ -112,7 +112,7 @@ namespace Fushigi.ui.widgets
         private Vector2 screenMax;
         private ICommittable deleteBatchAction;
         private int deletionCount;
-
+        public bool GameCamera = false;
         public Task<(object? picked, KeyboardModifier modifiers)> PickObject(string tooltipMessage,
             Predicate<object?> predicate, CancellationTokenSource tokenSource)
         {
@@ -773,8 +773,10 @@ namespace Fushigi.ui.widgets
         }
         private void RenderBackgroundAreaLocator(CourseActor actor, GLFramebuffer fb)
         {
+            const float BackgroundAreaScale = 1.13f;
+
             var transMat = Matrix4x4.CreateTranslation(actor.mTranslation);
-            var scaleMat = Matrix4x4.CreateScale(actor.mScale);
+            var scaleMat = Matrix4x4.CreateScale(actor.mScale * BackgroundAreaScale);
             var rotMat = Matrix4x4.CreateRotationX(actor.mRotation.X) *
                          Matrix4x4.CreateRotationY(actor.mRotation.Y) *
                          Matrix4x4.CreateRotationZ(actor.mRotation.Z);
@@ -2165,7 +2167,13 @@ namespace Fushigi.ui.widgets
             }
         }
         #endregion
+        public void Dispose()
+        {
+            Framebuffer?.Dispose();
 
+            foreach (var lightmap in EnvironmentData.Lightmaps.Values)
+                lightmap.Dispose();
+        }
     }
 
     static class ColorExtensions

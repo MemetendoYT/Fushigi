@@ -95,12 +95,12 @@ namespace Fushigi.course.distance_view
             var locator_pos = DVLocator != null ? DVLocator.mTranslation : Vector3.Zero;
             float cameraBottomY = camera_pos.Y - 15.5f / 2;
 
-            Vector2 scrollRate = new(1 - ScrollSpeedX, 1 - ScrollSpeedY);
+            Vector2 scrollRate = new(1f, 1.16f);
 
             foreach (var layer in ParamTable.Layers.Keys)
             {
                 Vector2 scroll_config = ParamTable.Layers[layer];
-                Vector2 distance = new(camera_pos.X - 4 - locator_pos.X, cameraBottomY - locator_pos.Y);
+                Vector2 distance = new(camera_pos.X - locator_pos.X, cameraBottomY - locator_pos.Y);
                 Vector2 follow = Vector2.One - scroll_config;
 
                 LayerMatrices[layer] = Matrix4x4.CreateTranslation(

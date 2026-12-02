@@ -217,7 +217,6 @@ namespace Fushigi.ui
 
                 if (result == CloseConfirmationDialog.DialogResult.Yes)
                 {
-                    //mSelectedCourseScene = null;
                     return true;
                 }
                 else
@@ -408,6 +407,29 @@ namespace Fushigi.ui
 
             mSelectedCourseScene = null;
             mCurrentCourseName = null;
+
+            mGLTaskScheduler.Schedule(gl =>
+            {
+                cs.Dispose();
+                ClearResources();
+                GC.Collect();
+            });
+        }
+
+        private void ClearResources()
+        {
+            foreach (var name in BfresCache.Cache.Keys.ToList())
+            {
+                bool stillUsed = courseScenes.Any(cs => cs.resourceFiles.Contains(name));
+                if (stillUsed)
+                    continue;
+
+                var model = BfresCache.Cache[name];
+                if (model.IsCompletedSuccessfully)
+                    model.Result?.Dispose();
+
+                BfresCache.Cache.Remove(name);
+            }
         }
 
         public Task SaveRSTBWithProgressBar()
