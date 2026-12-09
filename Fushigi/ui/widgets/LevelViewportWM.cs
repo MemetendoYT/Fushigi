@@ -78,6 +78,8 @@ internal class LevelViewportWM()
         VP.DrawAreaContent();
         foreach (CourseActor actor in VP.mArea.GetActors())
         {
+            if (CourseActor.HiddenActors.Contains(actor.mType.ToString()) || actor.isHidden)
+                continue;
             vp3D.TestDrawActor2(actor, VP, ctx);
         }
 

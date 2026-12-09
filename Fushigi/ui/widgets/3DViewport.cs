@@ -124,7 +124,6 @@ namespace Fushigi.ui.widgets
         }
 
 
-
         internal void TestDrawActor2(CourseActor actor, LevelViewport viewport, CourseAreaEditContext mEditContext)
         {
             var hitPoint = HitPointOnPlane(actor.mTranslation, GetCameraForwardDirection(viewport), viewport);

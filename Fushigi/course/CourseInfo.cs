@@ -15,6 +15,9 @@ namespace Fushigi.course
     [Serializable]
     public class CourseInfo : BymlObject
     {
+        [BymlIgnore]
+        public bool hasEditedLevelName = false;
+
         [BymlProperty("CourseDifficulty")]
         public object CourseDifficulty { get; set; }
         public object CourseKind { get; set; }

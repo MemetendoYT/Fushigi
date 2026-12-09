@@ -52,6 +52,8 @@ public class Prefab
                 median += actor.mTranslation;
 
             median /= actors.Count;
+            median.X = MathF.Round(median.X * 2) / 2;
+            median.Y = MathF.Round(median.Y * 2) / 2;
 
             foreach (var actor in copiedActors)
             {
@@ -246,9 +248,8 @@ public class Prefab
 
                 if (clicked)
                     DeletePrefabPopup(Path.Combine(directory, prefab + ".bcett.byml.zs"));
-
-                ImGui.PopID();
             }
+            ImGui.PopID();
         }
         ImGui.EndChild();
     }
@@ -430,7 +431,7 @@ public class Prefab
                 foreach (var rail in prefabRails)
                     ctx.AddRail(rail);
             }
-            batch.Commit($"{IconUtil.ICON_PASTE} Added {prefab} Prefab");
+            batch.Commit($"{IconUtil.ICON_PASTE} Add {prefab} Prefab");
 
             } while ((modifier & KeyboardModifier.Shift) > 0);
         }

@@ -1,6 +1,8 @@
-﻿using Fushigi.course;
+﻿using Fushigi;
+using Fushigi.course;
 using Fushigi.env;
 using Fushigi.rstb;
+using Fushigi.ui;
 using Fushigi.util;
 using Microsoft.Msagl.Core.ProjectionSolver;
 using System.IO;
@@ -61,6 +63,9 @@ public class CourseSave
                     course.mMapAnalysisInfo.Save(resource_table, Path.Combine(savePath, "Stage", "MapAnalysisInfo"), course.GetName());
 
                 }
+
+                if(course.mCourseInfo.hasEditedLevelName)
+                    RomFS.SetCourseName(course.mCourseInfo.CourseNameLabel, MainWindow.mCurrentLevelName);
 
                 //Save the StageLoadInfo file
                 if (course.mStageLoadInfo != null)

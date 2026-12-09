@@ -322,20 +322,17 @@ namespace Fushigi.ui.widgets
             {
                 ImGui.TableNextRow();
                 ImGui.TableSetColumnIndex(0);
-                // Level Name
 
-                //ImGui.Text("Level Name");
+                // Level Name
+                ImGui.Text("Level Name");
                 ImGui.TableNextColumn();
 
-                //var levelName = MainWindow.mCurrentLevelName;
-
-                //if (ImGui.InputText("##LevelName", ref levelName, 1024))
-                //{
-                //    MainWindow.mCurrentLevelName = levelName;
-                //    RomFS.courseNames[MainWindow.mCurrentCourseName.Split("_")[0]] = levelName;
-                //    Console.WriteLine(RomFS.courseNames[MainWindow.mCurrentCourseName.Split("_")[0]]);
-                //}
-
+                var levelName = MainWindow.mCurrentLevelName;
+                if (ImGui.InputTextMultiline("##LevelName", ref levelName, 255, new System.Numerics.Vector2(-1, 60)))
+                {
+                    MainWindow.mCurrentLevelName = levelName;
+                    courseInfo.hasEditedLevelName = true;
+                }
 
                 ImGui.SetItemTooltip("Name of the level displayed ingame.");
 

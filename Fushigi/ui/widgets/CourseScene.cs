@@ -42,7 +42,7 @@ namespace Fushigi.ui.widgets
 
         #region Variables
         
-        readonly Dictionary<CourseArea, LevelViewport> viewports = [];
+        public readonly Dictionary<CourseArea, LevelViewport> viewports = [];
         readonly Dictionary<CourseArea, object?> lastSavedAction = new();
         public readonly Dictionary<CourseArea, CourseAreaScene> areaScenes = [];
         Dictionary<CourseArea, LevelViewport>? lastCreatedViewports;
@@ -97,6 +97,7 @@ namespace Fushigi.ui.widgets
         internal bool hasUnsavedChanges;
 
         public List<string> resourceFiles = new List<string>();
+        private CourseArea? overrideArea;
         #endregion
 
         public Course GetCourse()
@@ -491,7 +492,12 @@ namespace Fushigi.ui.widgets
                         continue;
 
                     bool open = true;
-                    if (ImGui.BeginTabItem(area.GetName(), ref open, ImGuiTabItemFlags.NoAssumedClosure))
+                    var tabFlags = ImGuiTabItemFlags.NoAssumedClosure;
+
+                    if (area == overrideArea)
+                        tabFlags = ImGuiTabItemFlags.SetSelected;
+
+                    if (ImGui.BeginTabItem(area.GetName(), ref open, tabFlags))
                     {
 
                         if ((ImGui.GetIO().KeyCtrl) && ImGui.IsKeyPressed(ImGuiKey.W))
@@ -512,6 +518,7 @@ namespace Fushigi.ui.widgets
 
                         activeViewport = viewport;
                         selectedArea = area;
+
 
                         if (selectedArea.GetName() != secondPickArea && !pickingComplete && oldViewport != null)
                         {
@@ -574,15 +581,18 @@ namespace Fushigi.ui.widgets
                         removeArea();
                 }
 
-                if (ImGui.TabItemButton("+"))
+                if (!course.IsWorldMap)
                 {
-                    MainWindow.addNewArea = true;
-                    CourseSave.saveStatus = false;
+                    if (ImGui.TabItemButton("+"))
+                    {
+                        MainWindow.addNewArea = true;
+                        CourseSave.saveStatus = false;
+                    }
                 }
 
                 ImGui.EndTabBar();
+                overrideArea = null;
             }
-
 
             if (lastCreatedViewports != viewports)
             {
@@ -600,9 +610,6 @@ namespace Fushigi.ui.widgets
 
                 lastCreatedViewports = viewports;
             }
-
-            //if (status)
-            //    ImGui.End();
         }
 
         private void CourseUnitView(CourseUnitHolder unitHolder)
@@ -997,179 +1004,181 @@ namespace Fushigi.ui.widgets
             var area = selectedArea;
             var editContext = areaScenes[area].EditContext;
             var view = viewports[area];
-            bool status = ImGui.Begin("Minimap", ImGuiWindowFlags.NoNav);
-
-            var widgetTopLeft = ImGui.GetCursorScreenPos();
-
-            var widgetSize = ImGui.GetContentRegionAvail();
-
-            if (widgetSize.X <= 0 || widgetSize.Y <= 0)
+            if (ImGui.Begin("Minimap", ImGuiWindowFlags.NoNav))
             {
-                ImGui.End();
-                return;
-            }
 
-            ImGui.InvisibleButton("MiniMapWidget", widgetSize);
+                var widgetTopLeft = ImGui.GetCursorScreenPos();
 
-            bool isActive = ImGui.IsItemActive();
-            bool isHovered = ImGui.IsItemHovered();
+                var widgetSize = ImGui.GetContentRegionAvail();
 
-            var cam = view.Camera;
-            var camSize = view.GetCameraSizeIn2DWorldSpace();
+                if (widgetSize.X <= 0 || widgetSize.Y <= 0)
+                {
+                    ImGui.End();
+                    return;
+                }
 
-            BoundingBox2D bb = BoundingBox2D.Empty;
+                ImGui.InvisibleButton("MiniMapWidget", widgetSize);
 
-            foreach (var actor in area.GetActors())
-            {
-                if (actor.mPackName == "GlobalAreaInfoActor")
-                    continue;
+                bool isActive = ImGui.IsItemActive();
+                bool isHovered = ImGui.IsItemHovered();
 
-                bb.Include(new Vector2(actor.mTranslation.X, actor.mTranslation.Y));
-            }
+                var cam = view.Camera;
+                var camSize = view.GetCameraSizeIn2DWorldSpace();
 
-            foreach (var unit in area.mUnitHolder.mUnits)
-            {
-                foreach (var subUnit in unit.mTileSubUnits)
+                BoundingBox2D bb = BoundingBox2D.Empty;
+
+                foreach (var actor in area.GetActors())
+                {
+                    if (actor.mPackName == "GlobalAreaInfoActor")
+                        continue;
+
+                    bb.Include(new Vector2(actor.mTranslation.X, actor.mTranslation.Y));
+                }
+
+                foreach (var unit in area.mUnitHolder.mUnits)
+                {
+                    foreach (var subUnit in unit.mTileSubUnits)
+                    {
+                        var origin2D = new Vector2(subUnit.mOrigin.X, subUnit.mOrigin.Y);
+
+                        foreach (var tile in subUnit.GetTiles(new Vector2(float.NegativeInfinity), new Vector2(float.PositiveInfinity)))
+                        {
+                            var pos = tile.pos + origin2D;
+                            bb.Include(new BoundingBox2D(pos, pos + Vector2.One));
+                        }
+                    }
+                }
+                var levelSize = bb.Max - bb.Min;
+
+                var ratio = widgetSize.X / levelSize.X < widgetSize.Y / levelSize.Y ? widgetSize.X / levelSize.X : widgetSize.Y / levelSize.Y;
+                var lvlRectSize = levelSize * ratio;
+                var miniCamPos = new Vector2(cam.Target.X - bb.Min.X, -cam.Target.Y + bb.Min.Y) * ratio;
+                var miniCamSize = camSize * ratio;
+                var miniCamSave = new Vector2(camSave.X - bb.Min.X, -camSave.Y + bb.Min.Y) * ratio;
+                var padding = (widgetSize - lvlRectSize) / 2;
+
+                var lvlRectTopLeft = widgetTopLeft + padding;
+
+                var col = ImGuiCol.Button;
+
+                if (ImGui.IsMouseDown(ImGuiMouseButton.Right) && !ImGui.IsMouseDown(ImGuiMouseButton.Left) &&
+                (isHovered || (isActive && ImGui.IsMouseReleased(ImGuiMouseButton.Left))) && camSave == default)
+                {
+                    camSave = cam.Target;
+                }
+
+                if ((ImGui.IsMouseDown(ImGuiMouseButton.Left) ||
+                ImGui.IsMouseDown(ImGuiMouseButton.Right)) &&
+                isHovered)
+                {
+                    if (camSave != default)
+                    {
+                        col = ImGuiCol.TextDisabled;
+                        ImGui.GetWindowDrawList().AddRect(lvlRectTopLeft + miniCamSave - miniCamSize / 2 + new Vector2(0, lvlRectSize.Y),
+                            lvlRectTopLeft + miniCamSave + miniCamSize / 2 + new Vector2(0, lvlRectSize.Y),
+                            ImGui.ColorConvertFloat4ToU32(ImGui.GetStyle().Colors[(int)ImGuiCol.Button]), 6, 0, 3);
+                    }
+
+                    var pos = ImGui.GetMousePos();
+                    cam.Target = new((pos.X - lvlRectTopLeft.X) / ratio + bb.Min.X,
+                        (-pos.Y + lvlRectTopLeft.Y + lvlRectSize.Y) / ratio + bb.Min.Y, cam.Target.Z);
+                }
+
+                if (ImGui.IsMouseReleased(ImGuiMouseButton.Right) && camSave != default)
+                {
+                    if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
+                        cam.Target = camSave;
+
+                    camSave = default;
+                }
+
+                var dl = ImGui.GetWindowDrawList();
+
+                Vector2 MapPointPixelAligned(Vector2 pos) => new Vector2(
+                    MathF.Round(lvlRectTopLeft.X + (pos.X - bb.Min.X) / (bb.Max.X - bb.Min.X) * lvlRectSize.X),
+                    MathF.Round(lvlRectTopLeft.Y + (pos.Y - bb.Max.Y) / (bb.Min.Y - bb.Max.Y) * lvlRectSize.Y)
+                    );
+
+                var backgroundSubUnits = area.mUnitHolder.mUnits
+                    .Where(x => x.mModelType == CourseUnit.ModelType.NoCollision)
+                    .SelectMany(x => x.mTileSubUnits);
+
+                foreach (var subUnit in backgroundSubUnits)
                 {
                     var origin2D = new Vector2(subUnit.mOrigin.X, subUnit.mOrigin.Y);
 
-                    foreach (var tile in subUnit.GetTiles(new Vector2(float.NegativeInfinity), new Vector2(float.PositiveInfinity)))
+                    foreach (var tile in subUnit.GetTiles(bb.Min - origin2D, bb.Max - origin2D))
                     {
                         var pos = tile.pos + origin2D;
-                        bb.Include(new BoundingBox2D(pos, pos + Vector2.One));
+                        dl.AddRectFilled(
+                            MapPointPixelAligned(pos),
+                            MapPointPixelAligned(pos + Vector2.One),
+                            0xFF666688);
                     }
                 }
-            }
-            var levelSize = bb.Max - bb.Min;
 
-            var ratio = widgetSize.X / levelSize.X < widgetSize.Y / levelSize.Y ? widgetSize.X / levelSize.X : widgetSize.Y / levelSize.Y;
-            var lvlRectSize = levelSize * ratio;
-            var miniCamPos = new Vector2(cam.Target.X - bb.Min.X, -cam.Target.Y + bb.Min.Y) * ratio;
-            var miniCamSize = camSize * ratio;
-            var miniCamSave = new Vector2(camSave.X - bb.Min.X, -camSave.Y + bb.Min.Y) * ratio;
-            var padding = (widgetSize - lvlRectSize) / 2;
+                var foregroundTileUnits = area.mUnitHolder.mUnits
+                    .Where(x => x.mModelType != CourseUnit.ModelType.NoCollision);
 
-            var lvlRectTopLeft = widgetTopLeft + padding;
+                var foregroundSubUnits = foregroundTileUnits
+                    .SelectMany(x => x.mTileSubUnits)
+                    .OrderBy(x => x.mOrigin.Z);
 
-            var col = ImGuiCol.Button;
-
-            if (ImGui.IsMouseDown(ImGuiMouseButton.Right) && !ImGui.IsMouseDown(ImGuiMouseButton.Left) &&
-            (isHovered || (isActive && ImGui.IsMouseReleased(ImGuiMouseButton.Left))) && camSave == default)
-            {
-                camSave = cam.Target;
-            }
-
-            if ((ImGui.IsMouseDown(ImGuiMouseButton.Left) ||
-            ImGui.IsMouseDown(ImGuiMouseButton.Right)) &&
-            isHovered)
-            {
-                if (camSave != default)
+                foreach (var subUnit in foregroundSubUnits)
                 {
-                    col = ImGuiCol.TextDisabled;
-                    ImGui.GetWindowDrawList().AddRect(lvlRectTopLeft + miniCamSave - miniCamSize / 2 + new Vector2(0, lvlRectSize.Y),
-                        lvlRectTopLeft + miniCamSave + miniCamSize / 2 + new Vector2(0, lvlRectSize.Y),
-                        ImGui.ColorConvertFloat4ToU32(ImGui.GetStyle().Colors[(int)ImGuiCol.Button]), 6, 0, 3);
-                }
+                    var type = foregroundTileUnits.First(x => x.mTileSubUnits.Contains(subUnit)).mModelType;
+                    var unitColor = 0xFF999999;
+                    var edgeColor = 0xFFEEEEEE;
 
-                var pos = ImGui.GetMousePos();
-                cam.Target = new((pos.X - lvlRectTopLeft.X) / ratio + bb.Min.X,
-                    (-pos.Y + lvlRectTopLeft.Y + lvlRectSize.Y) / ratio + bb.Min.Y, cam.Target.Z);
-            }
-
-            if (ImGui.IsMouseReleased(ImGuiMouseButton.Right) && camSave != default)
-            {
-                if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
-                    cam.Target = camSave;
-
-                camSave = default;
-            }
-
-            var dl = ImGui.GetWindowDrawList();
-
-            Vector2 MapPointPixelAligned(Vector2 pos) => new Vector2(
-                MathF.Round(lvlRectTopLeft.X + (pos.X - bb.Min.X) / (bb.Max.X - bb.Min.X) * lvlRectSize.X),
-                MathF.Round(lvlRectTopLeft.Y + (pos.Y - bb.Max.Y) / (bb.Min.Y - bb.Max.Y) * lvlRectSize.Y)
-                );
-
-            var backgroundSubUnits = area.mUnitHolder.mUnits
-                .Where(x => x.mModelType == CourseUnit.ModelType.NoCollision)
-                .SelectMany(x => x.mTileSubUnits);
-
-            foreach (var subUnit in backgroundSubUnits)
-            {
-                var origin2D = new Vector2(subUnit.mOrigin.X, subUnit.mOrigin.Y);
-
-                foreach (var tile in subUnit.GetTiles(bb.Min - origin2D, bb.Max - origin2D))
-                {
-                    var pos = tile.pos + origin2D;
-                    dl.AddRectFilled(
-                        MapPointPixelAligned(pos),
-                        MapPointPixelAligned(pos + Vector2.One),
-                        0xFF666688);
-                }
-            }
-
-            var foregroundTileUnits = area.mUnitHolder.mUnits
-                .Where(x => x.mModelType != CourseUnit.ModelType.NoCollision);
-
-            var foregroundSubUnits = foregroundTileUnits
-                .SelectMany(x => x.mTileSubUnits)
-                .OrderBy(x => x.mOrigin.Z);
-
-            foreach (var subUnit in foregroundSubUnits)
-            {
-                var type = foregroundTileUnits.First(x => x.mTileSubUnits.Contains(subUnit)).mModelType;
-                var unitColor = 0xFF999999;
-                var edgeColor = 0xFFEEEEEE;
-
-                switch (type)
-                {
-                    case CourseUnit.ModelType.Solid:
-                        unitColor = 0xFFBB9999;
-                        edgeColor = 0xFFFFEEEE;
-                        break;
-                    case CourseUnit.ModelType.SemiSolid:
-                        unitColor = 0xFF99BB99;
-                        edgeColor = 0xFFEEFFEE;
-                        break;
-                }
-
-                var origin2D = new Vector2(subUnit.mOrigin.X, subUnit.mOrigin.Y);
-                foreach (var tile in subUnit.GetTiles(bb.Min - origin2D, bb.Max - origin2D))
-                {
-                    var pos = tile.pos + origin2D;
-                    dl.AddRectFilled(
-                        MapPointPixelAligned(pos),
-                        MapPointPixelAligned(pos + Vector2.One),
-                        unitColor);
-                }
-                if (subUnit == foregroundSubUnits.Last(x => x.mOrigin.Z == subUnit.mOrigin.Z))
-                {
-                    foreach (var wall in foregroundTileUnits
-                        .SelectMany(x => x.Walls)
-                        .Where(x => x.ExternalRail.Points.FirstOrDefault()?.mTranslation.Z == subUnit.mOrigin.Z))
+                    switch (type)
                     {
-                        var rail = wall.ExternalRail;
+                        case CourseUnit.ModelType.Solid:
+                            unitColor = 0xFFBB9999;
+                            edgeColor = 0xFFFFEEEE;
+                            break;
+                        case CourseUnit.ModelType.SemiSolid:
+                            unitColor = 0xFF99BB99;
+                            edgeColor = 0xFFEEFFEE;
+                            break;
+                    }
 
-                        var pos = rail.Points.Select(x => MapPointPixelAligned(new(x.mTranslation.X, x.mTranslation.Y))).ToArray();
-                        dl.AddPolyline(ref pos[0],
-                            rail.Points.Count,
-                            edgeColor,
-                            rail.IsClosed ? ImDrawFlags.Closed : ImDrawFlags.None,
-                            1.5f);
+                    var origin2D = new Vector2(subUnit.mOrigin.X, subUnit.mOrigin.Y);
+                    foreach (var tile in subUnit.GetTiles(bb.Min - origin2D, bb.Max - origin2D))
+                    {
+                        var pos = tile.pos + origin2D;
+                        dl.AddRectFilled(
+                            MapPointPixelAligned(pos),
+                            MapPointPixelAligned(pos + Vector2.One),
+                            unitColor);
+                    }
+                    if (subUnit == foregroundSubUnits.Last(x => x.mOrigin.Z == subUnit.mOrigin.Z))
+                    {
+                        foreach (var wall in foregroundTileUnits
+                            .SelectMany(x => x.Walls)
+                            .Where(x => x.ExternalRail.Points.FirstOrDefault()?.mTranslation.Z == subUnit.mOrigin.Z))
+                        {
+                            var rail = wall.ExternalRail;
+
+                            var pos = rail.Points.Select(x => MapPointPixelAligned(new(x.mTranslation.X, x.mTranslation.Y))).ToArray();
+                            dl.AddPolyline(ref pos[0],
+                                rail.Points.Count,
+                                edgeColor,
+                                rail.IsClosed ? ImDrawFlags.Closed : ImDrawFlags.None,
+                                1.5f);
+                        }
                     }
                 }
+
+                dl.AddRect(lvlRectTopLeft,
+                    lvlRectTopLeft + lvlRectSize,
+                    ImGui.ColorConvertFloat4ToU32(ImGui.GetStyle().Colors[(int)ImGuiCol.Text]), 6, 0, 3);
+
+                dl.AddRect(lvlRectTopLeft + miniCamPos - miniCamSize / 2 + new Vector2(0, lvlRectSize.Y),
+                    lvlRectTopLeft + miniCamPos + miniCamSize / 2 + new Vector2(0, lvlRectSize.Y),
+                    ImGui.ColorConvertFloat4ToU32(ImGui.GetStyle().Colors[(int)col]), 6, 0, 3);
+
             }
-
-            dl.AddRect(lvlRectTopLeft,
-                lvlRectTopLeft + lvlRectSize,
-                ImGui.ColorConvertFloat4ToU32(ImGui.GetStyle().Colors[(int)ImGuiCol.Text]), 6, 0, 3);
-
-            dl.AddRect(lvlRectTopLeft + miniCamPos - miniCamSize / 2 + new Vector2(0, lvlRectSize.Y),
-                lvlRectTopLeft + miniCamPos + miniCamSize / 2 + new Vector2(0, lvlRectSize.Y),
-                ImGui.ColorConvertFloat4ToU32(ImGui.GetStyle().Colors[(int)col]), 6, 0, 3);
-
-                ImGui.End();
+            ImGui.End();
         }
         public void ViewportMenuBar(CourseArea area, LevelViewport viewport, GL gl)
         {
@@ -2124,7 +2133,7 @@ namespace Fushigi.ui.widgets
 
                 if (srcActor != null && destActor != null && link.mLinkName == "Reference")
                 {
-                    if (srcActor.mPackName == "BackgroundAreaLocator" && destActor.mPackName == "CameraArea" && link.mLinkName == "Reference")
+                    if (srcActor.mPackName == "BackgroundAreaLocator" && link.mLinkName == "Reference")
                     {
                         srcActor.backgroundActor = destActor;
                         var area = course.GetAreaByHash(destActor.mAreaHash);
@@ -2288,7 +2297,6 @@ namespace Fushigi.ui.widgets
             ImGui.SetItemTooltip("Paste Source Links");
 
             ImGui.Text("Layer");
-            ImGui.TableNextColumn();
             ImGui.PushItemWidth(ImGui.GetColumnWidth() - ImGui.GetStyle().ScrollbarSize);
 
             var layerLabel = "Select Layer";
@@ -2665,6 +2673,15 @@ namespace Fushigi.ui.widgets
                     ImGui.EndTable();
                 }
             }
+        }
+
+        private void overrideViewport(CourseActor actor)
+        {
+            overrideArea = course.GetAreaByHash(actor.mAreaHash);
+            var overrideViewport = viewports[overrideArea];
+            overrideViewport.SelectedActor(actor);
+            overrideViewport.Camera.Target.X = actor.mTranslation.X;
+            overrideViewport.Camera.Target.Y = actor.mTranslation.Y;
         }
         private void SelectedActor(CourseActor mSelectedActor)
         {
@@ -3163,9 +3180,7 @@ namespace Fushigi.ui.widgets
                                         if (ImGui.Button($"Link {linkId}: {actorName}",
                                             new Vector2(ImGui.GetContentRegionAvail().X - ImGui.GetFrameHeight() * 1.6f, 0)))
                                         {
-                                            showGlobalLinkWindow = true;
-                                            gLink = course.GetGlobalLinks().mLinks[linkId];
-                                            linkNumb = linkId;
+                                            overrideViewport(destActor);
                                         }
 
                                         ImGui.SameLine();
@@ -3198,7 +3213,7 @@ namespace Fushigi.ui.widgets
                                         ImGui.SetItemTooltip("Delete Link");
 
                                         if (clicked)
-                                            course.RemoveGlobalLink(course.GetGlobalLinks().mLinks[linkId]);
+                                            mEditContext.DeleteGlobalLink(linkName, mSelectedActor.mHash, destHash, course);
                                     }
 
                                     ImGui.TreePop();
@@ -3253,7 +3268,6 @@ namespace Fushigi.ui.widgets
                                         int linkId = sourceIDs[idx];
                                         ulong srcHash = hashArray[idx];
 
-
                                         CourseActor? srcActor = course.ResolveActorByHash(srcHash);
                                         actorName = srcActor?.mName ?? "(Missing Actor)";
 
@@ -3262,9 +3276,7 @@ namespace Fushigi.ui.widgets
                                         if (ImGui.Button($"Link {linkId}: {actorName}",
                                             new Vector2(ImGui.GetContentRegionAvail().X - ImGui.GetFrameHeight() * 1.6f, 0)))
                                         {
-                                            showGlobalLinkWindow = true;
-                                            gLink = course.GetGlobalLinks().mLinks[linkId];
-                                            linkNumb = linkId;
+                                            overrideViewport(srcActor);
                                         }
 
                                         // TRASH BUTTON
@@ -3298,7 +3310,7 @@ namespace Fushigi.ui.widgets
                                         ImGui.SetItemTooltip("Delete Link");
 
                                         if (clicked)
-                                            course.RemoveGlobalLink(course.GetGlobalLinks().mLinks[linkId]);
+                                            mEditContext.DeleteGlobalLink(linkName, srcHash, mSelectedActor.mHash, course);
                                     }
 
                                     ImGui.TreePop();
@@ -3418,8 +3430,6 @@ namespace Fushigi.ui.widgets
                         }
                     }
                     ImGui.Unindent();
-                    ImGui.TreePop();
-
                 }
                 #endregion
 
@@ -3440,6 +3450,10 @@ namespace Fushigi.ui.widgets
                         mSelectedActor,
                         new FullPropertyCapture(mSelectedActor)
                     );
+
+
+                    if (BGUnitRailSceneObj.IsBGUnitActor(mSelectedActor))
+                        BGUnitRailSceneObj.rebuildTiles = true;
                 }
 
                 propertyCapture.capture.MakeCheckpoint();

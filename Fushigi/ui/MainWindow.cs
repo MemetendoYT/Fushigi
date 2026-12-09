@@ -19,6 +19,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
+using static Fushigi.RomFS.WorldEntry;
 
 namespace Fushigi.ui
 {
@@ -462,7 +463,7 @@ namespace Fushigi.ui
                             bool isWorldMap = false;
                             if (name.Contains("World0"))
                                 isWorldMap = true;
-                            
+
                             var course = new Course(name, isWorldMap);
                             p.Report(("Loading other resources (this temporarily freezes the app)", null));
                             await mModalHost.WaitTick();
@@ -477,11 +478,16 @@ namespace Fushigi.ui
                             }
 
                             courseScenes.Add(mSelectedCourseScene);
-
                             mCurrentCourseName = name;
-                            //Console.WriteLine(name.Split("_")[0]);
-                            //mCurrentLevelName = RomFS.courseNames[name.Split("_")[0]];
-                            //Console.WriteLine(mCurrentLevelName);
+
+                            string sCourseID = mSelectedCourseScene.course.GetName().Split("_")[0].Replace("Course", "");
+                            if (int.TryParse(sCourseID, out int courseID))
+                            {
+                                if (RomFS.CourseNames.TryGetValue(courseID, out string? courseName))
+                                {
+                                    mCurrentLevelName = courseName;
+                                }
+                            }
                         }
                         catch (Exception ex)
                         {
@@ -541,7 +547,7 @@ namespace Fushigi.ui
             style.WindowPadding = new Vector2(8f, 8f);
             style.WindowRounding = 11.5f;
             style.WindowBorderSize = 0.0f;
-            style.WindowMinSize = new Vector2(20.0f, 20.0f);
+            style.WindowMinSize = new Vector2(50.0f, 50.0f);
             style.WindowTitleAlign = new Vector2(0.5f, 0.5f);
             style.WindowMenuButtonPosition = ImGuiDir.None;
             style.ChildRounding = 10.0f;
@@ -629,9 +635,14 @@ namespace Fushigi.ui
             Task.Run(async () =>
             {
                 string? selectedCourse = await CourseSelect.ShowDialog(this, mCurrentCourseName);
-
+                var existingScene = courseScenes.Find(x => x.course.GetName() == selectedCourse);
                 if (selectedCourse is null || mCurrentCourseName == selectedCourse)
                     return;
+                else if (existingScene != null)
+                {
+                    csSwitch = existingScene;
+                    return;
+                }
 
                 mCurrentCourseName = selectedCourse;
                 Logger.Logger.LogMessage("MainWindow", $"Selected course {mCurrentCourseName}!");
@@ -801,7 +812,6 @@ namespace Fushigi.ui
             
                 if (ImGui.BeginMenu("Edit"))
                 {
-
                     if (ImGui.MenuItem("Undo"))
                         mSelectedCourseScene?.Undo();
 

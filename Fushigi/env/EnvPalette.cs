@@ -376,7 +376,7 @@ namespace Fushigi.env
         public class EnvFog
         {
             public Color Color { get; set; }
-            public float Damp { get; set; }
+            public float Damp { get; set; } = 1;
             public float End { get; set; }
             public float Start { get; set; }
 

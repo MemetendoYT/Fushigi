@@ -75,7 +75,7 @@ namespace Fushigi.Msbt
 
             if (labels != null)
             {
-                foreach (var label in labels)
+                foreach (var label in labels.OrderBy(x => x.Value))
                     this.Messages.Add(label.Key, messages[label.Value]);
             }
             else

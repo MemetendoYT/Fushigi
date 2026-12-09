@@ -352,12 +352,12 @@ namespace Fushigi.ui.widgets
 
                 if (transformable is CourseActor actor)
                 {
-                    if (actor.mPackName.Contains("BgUnit"))
+                    if (BGUnitRailSceneObj.IsBGUnitActor(actor))
                         BGUnitRailSceneObj.rebuildTiles = true;
-
                 }
             }
         }
+
         public string GetTransformableType(Transformable transformable)
         {
             string label = "";
@@ -717,14 +717,23 @@ namespace Fushigi.ui.widgets
 
                     if (!HiddenModels.Contains(actor.mType.ToString()) && !actor.isHidden)
                     {
-
-
                         RenderActor(actor, actor.mActorPack.ModelInfoRef);
                         RenderActor(actor, actor.mActorPack.DrawArrayModelInfoRef);
 
                         if (actor.mPackName == "BackgroundAreaLocator" && actor.backgroundActor != null)
                         {
-                            var fb = actor.backgroundViewport.DrawBackgroundAreaScene3D(actor, actor.backgroundActor);
+                            if(actor.backgroundActor.mPackName == "CameraArea")
+                                actor.backgroundCameraActor = actor.backgroundActor;
+                            else if(actor.backgroundCameraActor == null)
+                            {
+                                foreach(var backgroundAreaActor in actor.backgroundViewport.mArea.GetSortedActors())
+                                {
+                                    if (backgroundAreaActor.mPackName == "CameraArea")
+                                        actor.backgroundCameraActor = backgroundAreaActor;
+                                }
+                            } 
+
+                            var fb = actor.backgroundViewport.DrawBackgroundAreaScene3D(actor, actor.backgroundCameraActor);
                             GsysShaderRender.GsysResources.UpdateViewport(this.Camera);
 
                             Framebuffer.Bind();
@@ -755,7 +764,6 @@ namespace Fushigi.ui.widgets
 
             ImGui.SetNextItemAllowOverlap();
         }
-
         public static void RenderFluid(CourseActor actor)
         {
             string modelName = null;
@@ -1198,8 +1206,11 @@ namespace Fushigi.ui.widgets
 
             BGUnitRailSceneObj.DrawBGUnitLines(mEditContext, this, mDrawList, rail, isBelt);
 
-            foreach (var point in rail.Points)
-                BGUnitRailSceneObj.DrawBGUnitPoints(mEditContext, this, mDrawList, point);
+            if (mEditContext.IsSelected(rail) || ImGui.IsKeyDown(ImGuiKey.Q))
+            {
+                foreach (var point in rail.Points)
+                    BGUnitRailSceneObj.DrawBGUnitPoints(mEditContext, this, mDrawList, point);
+            }
         }
 
         public void DrawOverlay()
@@ -1796,7 +1807,7 @@ namespace Fushigi.ui.widgets
 
                         ImGui.Separator();
                         if (ImGui.MenuItem("Select All points"))
-                            BGUnitRailSceneObj.SelectAllPoints(mEditContext, mEditContext.GetFirstObjectOfType<BGUnitRail.RailPoint>());
+                            BGUnitRailSceneObj.SelectAllPoints(mEditContext, mEditContext.GetFirstObjectOfType<BGUnitRail>());
 
                         ImGui.EndMenu();
                     }

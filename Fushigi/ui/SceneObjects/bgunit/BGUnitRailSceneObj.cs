@@ -191,7 +191,8 @@ namespace Fushigi.ui.SceneObjects.bgunit
             if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
                 OnMouseDown(ctx, viewport, rail);
 
-            const float lineThickness = 3.5f;
+            float lineThickness = 3.5f;
+
             int pointCount = rail.Points.Count;
 
             // Cache screen positions so each point only gets transformed once.
@@ -237,16 +238,25 @@ namespace Fushigi.ui.SceneObjects.bgunit
                     Vector2 bottomPos2D = viewport.WorldToScreen(pos - Vector3.UnitY * 0.5f);
                     Vector2 bottomNextPos2D = viewport.WorldToScreen(nextPos - Vector3.UnitY * 0.5f);
 
-                    dl.AddQuadFilled(pos2D, nextPos2D, bottomNextPos2D, bottomPos2D, lineColor & 0x00FFFFFF | 0x55000000);
-                    dl.AddQuad(pos2D, nextPos2D, bottomNextPos2D, bottomPos2D, lineColor, lineThickness - 1);
-
                     if (MathUtil.HitTestConvexQuad(pos2D, nextPos2D, bottomNextPos2D, bottomPos2D, ImGui.GetMousePos()))
                         isNewHoveredObj = true;
+
+                    if (isNewHoveredObj)
+                        lineThickness = 5.5f;
+
+                    dl.AddQuadFilled(pos2D, nextPos2D, bottomNextPos2D, bottomPos2D, lineColor & 0x00FFFFFF | 0x55000000);
+                    dl.AddQuad(pos2D, nextPos2D, bottomNextPos2D, bottomPos2D, lineColor, lineThickness - 1);
                 }
                 else
                 {
+                    if (isNewHoveredObj)
+                        lineThickness = 5.5f;
+
                     dl.AddLine(pos2D, nextPos2D, lineColor, lineThickness);
                 }
+
+                if (isNewHoveredObj)
+                    viewport.mHoveredObject = rail;
 
                 if (isSelected)
                 {
@@ -262,6 +272,9 @@ namespace Fushigi.ui.SceneObjects.bgunit
                     uint arrowColor = ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, 0.5f));
 
                     dl.AddLine(arrowStart, arrowEnd, arrowColor, lineThickness);
+
+                    if (ImGui.IsKeyPressed(ImGuiKey.A) && ImGui.GetIO().KeyCtrl)
+                        SelectAllPoints(ctx, rail);
                 }
             }
 
@@ -340,10 +353,16 @@ namespace Fushigi.ui.SceneObjects.bgunit
         }
 
 
-        public static void SelectAllPoints(CourseAreaEditContext ctx, BGUnitRail.RailPoint point)
+        public static void SelectAllPoints(CourseAreaEditContext ctx, BGUnitRail mRail)
         {
-                foreach (var newPoint in point.mRail.Points)
+                foreach (var newPoint in mRail.Points)
                     ctx.Select(newPoint);       
+        }
+
+        public static bool IsBGUnitActor(CourseActor actor)
+        {
+            string name = actor.mPackName;
+            return name.Contains("BgUnit") && !name.Contains("Part") && !name.Contains("Through");
         }
 
         public static void DrawBGUnitPoints(CourseAreaEditContext ctx, LevelViewport viewport, ImDrawListPtr dl, BGUnitRail.RailPoint point)
@@ -375,9 +394,6 @@ namespace Fushigi.ui.SceneObjects.bgunit
 
                 viewport.isInMultiSelectBox(new Vector2(pntX, pntY), point);
             }
-
-            if (ImGui.IsKeyPressed(ImGuiKey.A) && ImGui.GetIO().KeyCtrl && ctx.IsSelected(point))
-                SelectAllPoints(ctx, point);
         }
     }
 }

@@ -406,7 +406,7 @@ namespace Fushigi.course
                     string name = actor.mPackName;
                     isHovered = MathUtil.HitTestConvexPolygonPoint(s_actorRectPolygon, ImGui.GetMousePos());
 
-                    if (name.Contains("Area") && !name.Contains("Sphere"))
+                    if (name.Contains("Area") && !name.Contains("Sphere") || name.Contains("CourseDisplayBoxSwitch"))
                     {
                         isHovered = MathUtil.HitTestLineLoopPoint(s_actorRectPolygon, 4f,
                             ImGui.GetMousePos());
@@ -600,6 +600,7 @@ namespace Fushigi.course
         }
         public string mPackName;
         public CourseActor backgroundActor;
+        public CourseActor backgroundCameraActor;
         internal LevelViewport backgroundViewport;
         public string mName;
         public string mLayer;

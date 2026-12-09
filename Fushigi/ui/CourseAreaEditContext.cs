@@ -31,6 +31,9 @@ namespace Fushigi.ui
         }
         public void AddActor(CourseActor actor)
         {
+            if (BGUnitRailSceneObj.IsBGUnitActor(actor))
+                BGUnitRailSceneObj.rebuildTiles = true;
+
             LogAdding<CourseActor>($"{actor.mPackName}[{actor.mHash}]");
             CommitAction(area.mActorHolder.mActors
                 .RevertableAdd(actor, $"{IconUtil.ICON_PLUS_CIRCLE} Add {actor.mPackName}"));
@@ -142,14 +145,14 @@ namespace Fushigi.ui
         private void DeleteLinksWithDest(ulong hash)
         {
             foreach (var index in area.mLinkHolder.GetIndicesOfLinksWithDest_ForDelete(hash))
-                DeleteLinkByIndex(index);
+                DeleteLinkByIndex(area.mLinkHolder.mLinks, index);
         }
 
         private void DeleteLinksWithSource(ulong hash)
         {
 
             foreach (var index in area.mLinkHolder.GetIndicesOfLinksWithSrc_ForDelete(hash))
-                DeleteLinkByIndex(index);
+                DeleteLinkByIndex(area.mLinkHolder.mLinks, index);
         }
 
         //I don't like this method but there is one instance where we need it
@@ -159,22 +162,25 @@ namespace Fushigi.ui
                 x => x.mSource == src && 
                 x.mLinkName == name && 
                 x.mDest == dest);
-            DeleteLinkByIndex(index);
+            DeleteLinkByIndex(area.mLinkHolder.mLinks, index);
         }
 
-        public void DeleteLink(CourseLink link)
+        public void DeleteGlobalLink(string name, ulong src, ulong dest, Course course)
         {
-            int index = area.mLinkHolder.mLinks.IndexOf(link);
-            DeleteLinkByIndex(index);
+            int index = course.GetGlobalLinks().mLinks.FindIndex(
+                x => x.mSource == src &&
+                x.mLinkName == name &&
+                x.mDest == dest);
+            DeleteLinkByIndex(course.GetGlobalLinks().mLinks, index);
         }
 
-        private void DeleteLinkByIndex(int index)
+        private void DeleteLinkByIndex(List<CourseLink> linkList, int index)
         {
-            var link = area.mLinkHolder.mLinks[index];
+            var link = linkList[index];
             LogDeleting<CourseLink>($": {link.mSource} -{link.mLinkName}-> {link.mDest}");
             
             CommitAction(
-                area.mLinkHolder.mLinks.RevertableRemoveAt(index, 
+                linkList.RevertableRemoveAt(index, 
                 $"{IconUtil.ICON_TRASH} Delete {link.mLinkName} Link")
             );
         }

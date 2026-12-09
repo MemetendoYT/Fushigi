@@ -38,6 +38,7 @@ public class ActorParams
         { "ItemStar_All", "Star" },
         { "ObjectCoinYellow_Single", "1 Coin" },
         { "ObjectPropellerFlower", "Propeller Flower" },
+        { "ObjectScatterRandomCoin_Single", "1 Purple Coins" },
         { "ObjectScatterRandomCoin_Five", "5 Purple Coins" }
     };
 
@@ -284,6 +285,15 @@ public class ActorParams
         ImGui.PopItemWidth();
     }
 
+    public static void DrawUInt(CourseActor actor, string ActorParam)
+    {
+        int selected = (int)(uint)actor.mActorParameters[ActorParam];
+        if (ImGui.InputInt($"##{ActorParam}", ref selected))
+            actor.mActorParameters[ActorParam] = (uint)Math.Clamp(selected, 0, 255);
+
+        ImGui.PopItemWidth();
+    }
+
     public static void DrawIntRail(CourseRail rail, string RailParam)
     {
         int selected = (int)rail.mParameters[RailParam];
@@ -415,9 +425,7 @@ public class ActorParams
                 }
             }
 
-            ImGui.Text("ChildParameters");
-            ImGui.TableNextColumn();
-            ImGui.PushItemWidth(ImGui.GetColumnWidth() - ImGui.GetStyle().ScrollbarSize);
+            DrawParamText(param);
             if (ImGui.Combo("##Parameters", ref selected, translated.ToArray(), translated.Count))
             {
                 actor.mActorParameters[param] = list[selected];
@@ -426,20 +434,16 @@ public class ActorParams
         }
         catch (Exception ex) 
         {
-                Console.WriteLine(ex.Message);
+             Console.WriteLine(ex.Message);
             string id = $"##{param}";
-
-            ImGui.AlignTextToFramePadding();
-            ImGui.Text(param);
-            ImGui.TableNextColumn();
-
-            ImGui.PushItemWidth(ImGui.GetColumnWidth() - ImGui.GetStyle().ScrollbarSize);
+            DrawParamText(param);
 
             string val_string = actor.mActorParameters[param].ToString();
             if (ImGui.InputText(id, ref val_string, 1024))
             {
                 actor.mActorParameters[param] = val_string;
             }
+            ImGui.PopItemWidth();
         }
     }
     internal static void DrawRailParams(CourseRail mSelectedRail)
@@ -518,6 +522,8 @@ public class ActorParams
                     DrawParamBool(actor, paramName);
                 else if (value is int)
                     DrawInt(actor, paramName);
+                else if (value is uint)
+                    DrawUInt(actor, paramName);
                 else if (value is float)
                     DrawFloat(actor, paramName);
                 else if (value is string)

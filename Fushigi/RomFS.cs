@@ -100,31 +100,28 @@ namespace Fushigi
             string malsMod = Path.Combine(UserSettings.GetModRomFSPath(), "Mals");
             string malsRoot = Path.Combine(GetRoot(), "Mals");
 
-            string path = null;
+            malsPath = null;
 
             if (Directory.Exists(malsMod))
             {
-                path = Directory.GetFiles(malsMod, "USen.Product.*.sarc.zs").FirstOrDefault();
+                malsPath = Directory.GetFiles(malsMod, "USen.Product.*.sarc.zs").FirstOrDefault();
             }
 
-            if (path == null)
+            if (malsPath == null)
             {
-                path = Directory.GetFiles(malsRoot, "USen.Product.*.sarc.zs").FirstOrDefault();
+                malsPath = Directory.GetFiles(malsRoot, "USen.Product.*.sarc.zs").FirstOrDefault();
             }
-
-            if (path == null)
+     
+            if (malsPath == null)
             {
                 return;
             }
 
-            Dictionary<string, string> courseNames = [];
-            Dictionary<string, string> worldNames = [];
-
-            if (File.Exists(path))
+            if (File.Exists(malsPath))
             {
-                var sarc = new SARC.SARC(new(FileUtil.DecompressFile(path)));
-                courseNames = new MsbtFile(new MemoryStream(sarc.OpenFile("GameMsg/Name_CourseRemoveLineFeed.msbt"))).Messages;
-                worldNames = new MsbtFile(new MemoryStream(sarc.OpenFile("GameMsg/Name_World.msbt"))).Messages;
+                LevelNameSARC = new SARC.SARC(new(FileUtil.DecompressFile(malsPath)));
+                courseNamesMSBT = new MsbtFile(new MemoryStream(LevelNameSARC.OpenFile("GameMsg/Name_Course.msbt")));
+                worldNames = new MsbtFile(new MemoryStream(LevelNameSARC.OpenFile("GameMsg/Name_World.msbt"))).Messages;
             }
             string[] loadFiles;
 
@@ -190,9 +187,10 @@ namespace Fushigi
 
                     var courseInfo = new CourseInfo(courseLocation, isWorldMap);
                     if (courseInfo.CourseNameLabel != null &&
-                    courseNames.TryGetValue(courseInfo.CourseNameLabel, out string? courseName))
+                        courseNamesMSBT.Messages.TryGetValue(courseInfo.CourseNameLabel, out string? courseName))
                     {
                         courseEntry.name = courseName;
+                        Console.WriteLine(courseInfo.CourseNameLabel);
                         CourseNames.TryAdd(courseInfo.GlobalCourseId, courseName);
                     }
                     else
@@ -200,15 +198,11 @@ namespace Fushigi
                         courseEntry.name = "Name not found";
                         CourseNames.TryAdd(courseInfo.GlobalCourseId, courseEntry.name);
                     }
-
                     CourseWorlds.TryAdd(courseInfo.GlobalCourseId, int.Parse(worldName.Split("World")[1]));
-
                     courseLocationList.Add(courseLocation, courseEntry);
-
                 }
 
                 worldEntry.courseEntries = courseLocationList;
-
                 sCourseEntries.Add(worldName, worldEntry);
             }
         }
@@ -217,6 +211,25 @@ namespace Fushigi
         {
             foreach (var world in sCourseEntries.Keys)
                 CacheCourseThumbnails(gl, world);
+        }
+
+        public static void SetCourseName(string courseNameLabel, string newName)
+        {
+            if (LevelNameSARC == null || courseNamesMSBT == null)
+                return;
+
+            courseNamesMSBT.Messages[courseNameLabel] = newName;
+
+            var msbtStream = new MemoryStream();
+            courseNamesMSBT.Save(msbtStream);
+            LevelNameSARC.SetFile("GameMsg/Name_Course.msbt", msbtStream.ToArray());
+
+            var sarcStream = new MemoryStream();
+            LevelNameSARC.Write(sarcStream);
+
+            string modMals = Path.Combine(UserSettings.GetModRomFSPath(), "Mals");
+            Directory.CreateDirectory(modMals);
+            File.WriteAllBytes(Path.Combine(modMals, Path.GetFileName(malsPath)), FileUtil.CompressData(sarcStream.ToArray()));
         }
 
         public static void CacheCourseThumbnails(GL gl, string world)
@@ -260,11 +273,13 @@ namespace Fushigi
             public Dictionary<string, CourseEntry>? courseEntries;
         }
 
-
-
         private static string sRomFSRoot = "";
         private static readonly Dictionary<string, WorldEntry> sCourseEntries = [];
         public static readonly Dictionary<int, string> CourseNames = [];
         public static readonly Dictionary<int, int> CourseWorlds = [];
+        private static SARC.SARC LevelNameSARC;
+        public static MsbtFile courseNamesMSBT;
+        public static Dictionary<string, string> worldNames = [];
+        private static string malsPath;
     }
 }
