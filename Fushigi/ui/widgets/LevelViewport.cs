@@ -700,7 +700,8 @@ namespace Fushigi.ui.widgets
             gl.Enable(EnableCap.DepthTest);
 
             //Start drawing the scene. Bfres draw upside down so flip the viewport clip
-            gl.ClipControl(ClipControlOrigin.UpperLeft, ClipControlDepth.ZeroToOne);
+            if(!OperatingSystem.IsMacOS())
+                gl.ClipControl(ClipControlOrigin.UpperLeft, ClipControlDepth.ZeroToOne);
 
             RenderTiles(this.Camera);
             //Display skybox
@@ -738,7 +739,9 @@ namespace Fushigi.ui.widgets
 
                             Framebuffer.Bind();
                             gl.Viewport(0, 0, Framebuffer.Width, Framebuffer.Height);
-                            gl.ClipControl(ClipControlOrigin.UpperLeft, ClipControlDepth.ZeroToOne);
+
+                            if (!OperatingSystem.IsMacOS())
+                                gl.ClipControl(ClipControlOrigin.UpperLeft, ClipControlDepth.ZeroToOne);
 
                             RenderBackgroundAreaLocator(actor, fb);
                             continue;
@@ -748,7 +751,8 @@ namespace Fushigi.ui.widgets
             }
 
             //Reset back to defaults
-            gl.ClipControl(ClipControlOrigin.LowerLeft, ClipControlDepth.ZeroToOne);
+            if (!OperatingSystem.IsMacOS())
+                gl.ClipControl(ClipControlOrigin.LowerLeft, ClipControlDepth.ZeroToOne);
 
             Framebuffer.Unbind();
 
@@ -760,7 +764,11 @@ namespace Fushigi.ui.widgets
         SKIP_RENDERING:
             //Draw framebuffer
             ImGui.SetCursorScreenPos(mTopLeft);
-            ImGui.Image((IntPtr)HDRScreenBuffer.GetOutput().ID, new Vector2(size.X, size.Y));
+
+            if (OperatingSystem.IsMacOS())
+                ImGui.Image((IntPtr)HDRScreenBuffer.GetOutput().ID, new Vector2(size.X, size.Y), new Vector2(0, 1), new Vector2(1, 0));
+            else
+                ImGui.Image((IntPtr)HDRScreenBuffer.GetOutput().ID, new Vector2(size.X, size.Y));
 
             ImGui.SetNextItemAllowOverlap();
         }
@@ -789,6 +797,13 @@ namespace Fushigi.ui.widgets
                          Matrix4x4.CreateRotationY(actor.mRotation.Y) *
                          Matrix4x4.CreateRotationZ(actor.mRotation.Z);
 
+            if (OperatingSystem.IsMacOS())
+            {
+                scaleMat = Matrix4x4.CreateScale(1, -1, 1) * scaleMat;
+                gl.Disable(EnableCap.CullFace);
+            }
+
+
             var mat = scaleMat * rotMat * transMat;
             DistantViewScrollManager.UpdateMatrix(actor.mLayer, ref mat);
 
@@ -810,6 +825,9 @@ namespace Fushigi.ui.widgets
             BackgroundAreaQuad.Draw(shader);
 
             gl.Disable(EnableCap.Blend);
+
+            if (OperatingSystem.IsMacOS())
+                gl.Disable(EnableCap.CullFace);
         }
 
         public void ProcessModifiers()
@@ -827,6 +845,8 @@ namespace Fushigi.ui.widgets
 
         private static readonly Vector2 PortalResolution = new Vector2(100, 100);
         private Dictionary<ulong, GLFramebuffer> mPortalFramebuffers = new();
+
+
         public GLFramebuffer DrawBackgroundAreaScene3D(CourseActor actor, CourseActor cameraActor)
         {
             // Cap resolution of the background area texture
@@ -864,7 +884,9 @@ namespace Fushigi.ui.widgets
             gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
             gl.Viewport(0, 0, fb.Width, fb.Height);
             gl.Enable(EnableCap.DepthTest);
-            gl.ClipControl(ClipControlOrigin.UpperLeft, ClipControlDepth.ZeroToOne);
+
+            if (!OperatingSystem.IsMacOS())
+                gl.ClipControl(ClipControlOrigin.UpperLeft, ClipControlDepth.ZeroToOne);
 
             foreach (var bgActor in mArea.GetSortedActors())
             {
@@ -883,7 +905,9 @@ namespace Fushigi.ui.widgets
 
             RenderTiles(fixedCamera);
 
-            gl.ClipControl(ClipControlOrigin.LowerLeft, ClipControlDepth.ZeroToOne);
+            if (!OperatingSystem.IsMacOS())
+                gl.ClipControl(ClipControlOrigin.LowerLeft, ClipControlDepth.ZeroToOne);
+
             fb.Unbind();
 
             return fb;

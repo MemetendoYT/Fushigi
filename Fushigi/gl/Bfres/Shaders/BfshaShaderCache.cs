@@ -26,7 +26,7 @@ namespace Fushigi.gl.Bfres
                 if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
 
                 LoadWonderShaders();
-                foreach (var file in Directory.GetFiles(folder))
+                foreach (var file in Directory.GetFiles(folder).Order())
                 {
                     var shader = new BfshaFile(file);
                     Shaders.Add(shader);

@@ -82,6 +82,13 @@ namespace Fushigi.gl.Bfres
             //Load the source to opengl
             string vertexSource = InitializeVertexOutputs(File.ReadAllText(vertPath));
             string fragmentSource = File.ReadAllText(fragPath);
+
+            if (OperatingSystem.IsMacOS())
+            {
+                vertexSource = MacSupport.PatchShader(vertexSource, true);
+                fragmentSource = MacSupport.PatchShader(fragmentSource, false);
+            }
+
             var program = GLShader.FromSource(gl, vertexSource, fragmentSource);
             //Cache for reuse
             shader_cache.Add(key, program);

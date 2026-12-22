@@ -32,6 +32,18 @@ namespace Fushigi.gl.Bfres
                 var format = tex.IsSrgb ? SurfaceFormat.BC7_SRGB : SurfaceFormat.BC7_UNORM;
 
                 tex.Bind();
+
+                // Mac stores it's texture Cache as RGBA instead of BC7
+                if (OperatingSystem.IsMacOS())
+                {
+                    var rgbaFormat = GLFormatHelper.ConvertPixelFormat(tex.IsSrgb ? SurfaceFormat.R8_G8_B8_A8_SRGB : SurfaceFormat.R8_G8_B8_A8_UNORM);
+                    GLTextureDataLoader.LoadImage(tex._gl, tex.Target, tex.Width, tex.Height, depthLevel, rgbaFormat, surface, mipLevel);
+
+                    tex.InternalFormat = rgbaFormat.InternalFormat;
+                    tex.TextureState = State.Finished;
+                    return true;
+                }
+
                 var internalFormat = GLFormatHelper.ConvertCompressedFormat(format, true);
                 GLTextureDataLoader.LoadCompressedImage(tex._gl, tex.Target, tex.Width, tex.Height, (uint)depthLevel, internalFormat, surface, mipLevel);
 

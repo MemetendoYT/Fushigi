@@ -153,6 +153,16 @@ namespace Fushigi.gl.Bfres
         {
             var variation = ShaderModel.GetShaderVariation(program)
                 ?? throw new Exception($"Failed to load shader variation!");
+
+            if (OperatingSystem.IsMacOS())
+            {
+                MacSupport.Bones.Clear();
+                for (int i = 0; i < ShaderModel.Attributes.Count; i++)
+                    if (ShaderModel.Attributes.GetKey(i).StartsWith("_i"))
+                        MacSupport.Bones.Add(ShaderModel.Attributes[i].Location);
+
+            }
+
             ShaderInfo = TegraShaderDecoder.LoadShaderProgram(gl, variation);
 
             if (ShaderInfo.VertexConstants != null)

@@ -31,6 +31,13 @@ namespace Fushigi.gl
         {
             _gl = gl;
             Target = target;
+
+            if (OperatingSystem.IsMacOS() && target == BufferTargetARB.UniformBuffer)
+            {
+                Bind();
+                _gl.BufferData<byte>(target, new byte[16 * 1024], BufferUsageARB.DynamicDraw);
+                Unbind();
+            }
         }
 
         public unsafe void SetData(uint[] data, BufferUsageARB hint = BufferUsageARB.StaticDraw) 
