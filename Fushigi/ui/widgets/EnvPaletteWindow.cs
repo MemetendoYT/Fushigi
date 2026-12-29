@@ -123,7 +123,7 @@ namespace Fushigi.ui.widgets
             {
                 PaletteDropdown();
 
-                ImGui.BeginChild("Components", new Vector2(210 * MainWindow.dpiScale, 0), ImGuiChildFlags.Borders);
+                ImGui.BeginChild("Components", new Vector2(210 * MainWindow.dpiScale, 0), ImGuiChildFlags.Borders | ImGuiChildFlags.ResizeX);
                 ImGui.SeparatorText("Post Processing");
                     EnvPalette.IsApplyBloom = RenderToggleUI("Bloom", EnvPalette.IsApplyBloom, EnvPalette.Bloom == null);
                     EnvPalette.IsApplyDOF = RenderToggleUI("Depth of Field", EnvPalette.IsApplyDOF, EnvPalette.DOF == null);
@@ -168,8 +168,8 @@ namespace Fushigi.ui.widgets
                         case "Shadow": RenderShadowUI(); break;
                         case "Rim": RenderRimUI(); break;
                     }
+                    ImGui.EndChild();
                 }
-                ImGui.EndChild();
                 ImGui.End(); 
         }
 
@@ -939,17 +939,15 @@ namespace Fushigi.ui.widgets
         }
         public void RenderCurveEditor(string label)
         {
-            ImGui.SetNextWindowSize(new Vector2(500 * MainWindow.dpiScale, 500 * MainWindow.dpiScale), ImGuiCond.Once);
-            var io = ImGui.GetIO();
-            if (ImGui.Begin("Curve Editor - " + label, ImGuiWindowFlags.NoCollapse))
-            {
-                if (ImGui.Button("Close"))
-                    activeCurveEditor = null;
+            float height = ImGui.GetWindowHeight() * 0.6f;
 
-                CurveEditors[label].Render(400);
+            Vector2 windowSize = new Vector2(ImGui.GetContentRegionAvail().X, height);
+            if (ImGui.BeginChild("Curve Editor - " + label, windowSize))
+            {
+                CurveEditors[label].Render();
             }
             Update();
-            ImGui.End();
+            ImGui.EndChild();
         }
         public void RenderSkyboxUI()
         {
@@ -957,7 +955,7 @@ namespace Fushigi.ui.widgets
             if (EnvPalette.Sky == null)
             {
                 if (ImGui.Button($"Add Sky"))
-                    EnvPalette.Sky = new EnvPalette.EnvSky();
+                    EnvPalette.Sky = new EnvSky();
             }
             else
             {
@@ -1065,10 +1063,8 @@ namespace Fushigi.ui.widgets
         }
 
 
-        public void CalculateGradient(EnvPalette.EnvSkyLut lut, Vector2 screenPos, int width, float height)
+        public void CalculateGradient(EnvSkyLut lut, Vector2 screenPos, int width, float height)
         {
-            var pos = screenPos;
-
             if (lut == null)
                 return;
 

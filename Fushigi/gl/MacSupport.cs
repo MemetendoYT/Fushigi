@@ -1,4 +1,5 @@
 ﻿using System.Text.RegularExpressions;
+using Silk.NET.OpenGL;
 
 namespace Fushigi.gl
 {
@@ -7,6 +8,8 @@ namespace Fushigi.gl
     {
 
         public static List<int> Bones = new();
+        public static uint flipFramebuffer;
+
         public static string PatchShader(string source, bool isVertexShader)
         {
             source = Regex.Replace(source, @"#extension.*", "");
@@ -38,6 +41,17 @@ namespace Fushigi.gl
 
             source = source.Replace("[4096]", "[1024]");
             return source;
+        }
+
+        // Flips the sky framebuffer due to 4.1 not having ClipControl
+        public static void FlipFramebuffer(GL gl, uint texture, int w, int h)
+        {
+            if (flipFramebuffer == 0)
+                flipFramebuffer = gl.GenFramebuffer();
+
+            gl.BindFramebuffer(FramebufferTarget.DrawFramebuffer, flipFramebuffer);
+            gl.FramebufferTexture2D(FramebufferTarget.DrawFramebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, texture, 0);
+            gl.BlitFramebuffer(0, 0, w, h, 0, h, w, 0, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest);
         }
     }
 }

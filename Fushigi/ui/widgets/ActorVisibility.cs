@@ -146,7 +146,7 @@ namespace Fushigi.ui.widgets
         public static void Draw(ref bool continueDisplay)
         {
             ImGui.SetNextWindowSize(new Vector2(500 * MainWindow.dpiScale, 500 * MainWindow.dpiScale), ImGuiCond.Once);
-            if (ImGui.Begin("Visibility Options", ref continueDisplay, ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoNavInputs))
+            if (ImGui.Begin("Visibility Options", ref continueDisplay, ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoCollapse))
             {
                 if (ImGui.BeginTable("ActorVisibility", 3, ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.RowBg))
                 {

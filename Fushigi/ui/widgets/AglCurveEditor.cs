@@ -1,19 +1,8 @@
 ﻿using Fushigi.agl;
-using Fushigi.Byml.Serializer;
 using Fushigi.env;
-using Fushigi.rstb;
 using Fushigi.util;
 using ImGuiNET;
-using Newtonsoft.Json.Linq;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
-using System.Reflection;
-using System.Reflection.Emit;
-using System.Text;
-using System.Threading.Tasks;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Fushigi.ui.widgets
 {
@@ -27,9 +16,6 @@ namespace Fushigi.ui.widgets
         private EnvPalette EnvPalette;
         private string Label;
         private Vector2 mouseDownPos;
-        private bool mouseDown = false;
-
-        private List<Key> selectedKeys = new List<Key>();
 
         private int KeyCount = 1;
 
@@ -40,14 +26,17 @@ namespace Fushigi.ui.widgets
         {
             if (lut == null)
                 return;
+
             Label = label;
             EnvPalette = envPalette;
             Lut = lut;
             Type = AglCurve.CurveType.Linear;
+
             if(lut.Curve != null)
                 Type = lut.Curve.GetCurveType();
 
             CurveData = new float[] { 0f, 1f };
+
             if (lut.Curve != null)
                 CurveData = lut.Curve.Data.ToArray();
 
@@ -65,12 +54,16 @@ namespace Fushigi.ui.widgets
                 case AglCurve.CurveType.Hermit2DSmooth://value + in slope + out slope
                     LoadHermite2D(CurveData);
                     break;
+                case AglCurve.CurveType.Linear2D: //position + value
+                    LoadLinear2D(CurveData);
+                    break;
             }
             KeyCount = Keys.Count;
         }
   
-        public void Render(int height)
+        public void Render()
         {
+
             if (Label == "Top")
             {
                 if (EnvPalette.Sky.LutTexTop.Curve != null)
@@ -83,55 +76,90 @@ namespace Fushigi.ui.widgets
 
             }
 
-            var width = ImGui.GetWindowWidth() - 200;
+            var width = ImGui.GetWindowWidth() - 100;
 
-            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 55);
+            ImGui.SetNextItemWidth(150 * MainWindow.dpiScale);
 
-            ImGui.PushItemWidth(200);
-            ImGui.Text($"Type: {Type}");
-            ImGui.PopItemWidth();
-
-            ImGui.SameLine();
-
-            ImGui.PushItemWidth(200);
-            if (ImGui.InputInt("Key Count", ref KeyCount, 1, 1))
+            bool isSinCos = Type is AglCurve.CurveType.Sin or AglCurve.CurveType.Cos or AglCurve.CurveType.SinPow2;
+            if (ImGui.BeginCombo("##CurveTypes", Type.ToString()))
             {
-                if (KeyCount <= 0)
-                    KeyCount = 1;
-
-                if (KeyCount > Keys.Count)
-                    KeyCount = Keys.Count + 1;
-
-                if (Keys.Count < KeyCount)
-                    Keys.Add(new Key());
-                else if (Keys.Count > KeyCount)
+                foreach (var type in Enum.GetValues<AglCurve.CurveType>())
                 {
-                    var last = Keys.Last();
-                    if (last.Value == 0)
-                        Keys.Remove(last);
+                    if (ImGui.Selectable(type.ToString()))
+                    {
+                        Type = type;
+                        Lut.Curve.Type = type.ToString();
+
+                        if (KeyCount < 2)
+                        {
+                            Keys.Clear();
+                            Keys.Add(new Key());
+                            Keys.Add(new Key() { Value = 1f });
+                            KeyCount = 2;
+                        }
+
+                        GenerateCurve();
+                    }
                 }
 
-                GenerateCurve();
-
-
+                ImGui.EndCombo();
             }
-            ImGui.PopItemWidth();
+
+            if (!isSinCos)
+            {
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(150 * MainWindow.dpiScale);
+                if (ImGui.InputInt("##Key Count", ref KeyCount, 1, 1))
+                {
+                    if (KeyCount <= 0)
+                        KeyCount = 1;
+
+                    if (KeyCount > Keys.Count)
+                        KeyCount = Keys.Count + 1;
+
+                    if (Keys.Count < KeyCount)
+                        Keys.Add(new Key());
+                    else if (Keys.Count > KeyCount)
+                    {
+                        var last = Keys.Last();
+                        if (last.Value == 0)
+                            Keys.Remove(last);
+                    }
+
+                    GenerateCurve();
+                }
+            }
+
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(100 * MainWindow.dpiScale);
+            float intensity = Lut.Intensity;
+            if (ImGui.DragFloat("##Intensity", ref intensity, 0.01f))
+                Lut.Intensity = intensity;
 
             var pos = ImGui.GetCursorPos();
 
-            for (float i = 0; i <= 1.1f; i += 0.1f)
+            int yOffset = 0;
+            if (isSinCos)
             {
-                ImGui.SetCursorPosY((pos.Y + 80) + (1 - i) * height - 8);
-                ImGui.Text($"{MathF.Round(i, 2)}");
+                ImGui.SetNextItemWidth(150 * MainWindow.dpiScale);
+                ImGui.DragFloat("Frequency", ref CurveData[0], 0.1f);
+
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(150 * MainWindow.dpiScale);
+                ImGui.DragFloat("Amplitude", ref CurveData[1], 0.01f);
+                Lut.Curve.Data = CurveData.ToList();
+                yOffset = 40;
             }
 
-            ImGui.SetCursorPosX(pos.X + 55);
-            ImGui.SetCursorPosY(pos.Y);
+            int height = Math.Max((int)ImGui.GetContentRegionAvail().Y - 50, 50);
+
+            ImGui.SetCursorPosX(pos.X + 40);
+            ImGui.SetCursorPosY(pos.Y + yOffset);
 
             DrawGradientTop(Lut, "gradient");
 
-            ImGui.SetCursorPosX(pos.X + 55);
-            ImGui.SetCursorPosY(pos.Y + 80);
+            ImGui.SetCursorPosX(pos.X + 40);
+            ImGui.SetCursorPosY(pos.Y + yOffset + 40);
 
             var screenPos = ImGui.GetCursorScreenPos();
             var scaleFactor = new Vector2(width, height);
@@ -159,9 +187,12 @@ namespace Fushigi.ui.widgets
             {
                 draggingKey = null;
                 draggingHandle = -1;
-                mouseDown = false;
             }
 
+            ImGui.Dummy(new Vector2(width, height));
+
+            if (isSinCos)
+                return;
 
             for (int i = 0; i < KeyCount; i++)
             {
@@ -169,18 +200,20 @@ namespace Fushigi.ui.widgets
                 float x = i == 0 ? 0 : width * time;
 
                 var key = Keys[i];
-                var keyPos = screenPos + new Vector2(x, height - key.Value * height);
+                var keyPos = screenPos + new Vector2(x, 0 + key.Value * height);
 
-                float handleLength = 0.20f;
+                float handleLength = 0.08f;
 
                 Vector2 dirIn = AngleToDir(key.AngleIn);
-
                 Vector2 cpIn = keyPos + dirIn * handleLength * scaleFactor;
 
                 bool hoveredKey = (ImGui.GetMousePos() - keyPos).Length() < 10f;
                 bool hoveredIn = (ImGui.GetMousePos() - cpIn).Length() < 6f;
 
-                if (ImGui.IsMouseClicked(0))
+                if (this.Type == AglCurve.CurveType.Linear)
+                    hoveredIn = false;
+
+                    if (ImGui.IsMouseClicked(0))
                 {
                     if (hoveredIn)
                     {
@@ -193,51 +226,41 @@ namespace Fushigi.ui.widgets
                         draggingHandle = -1;
                         key.PrevValue = key.Value;
                         mouseDownPos = ImGui.GetMousePos();
-                        mouseDown = true;
                     }
                 }
-
 
                 if (ImGui.IsMouseDown(0) && draggingKey == key)
                 {
                     GenerateCurve();
-                    if (draggingHandle == 1) // OUT tangent
-                    {
-                        Vector2 delta = ImGui.GetMousePos() - keyPos;
-                        GenerateCurve();
-                    }
-                    else if (draggingHandle == 0) 
+                    if (draggingHandle == 0)
                     {
                         Vector2 delta = ImGui.GetMousePos() - keyPos;
                         key.AngleIn = MathF.Atan2(delta.Y, delta.X) * MathUtil.Rad2Deg;
-
-                        // ⭐ Convert angle → slope
-                        float radIn = key.AngleIn * MathUtil.Deg2Rad;
-                        key.SlopeIn = MathF.Tan(radIn);
-
+                        key.SlopeIn = -(delta.Y / height) * 2.5f;
                         GenerateCurve();
                     }
                     else if (draggingHandle == -1)
                     {
                         Vector2 delta = ImGui.GetMousePos() - mouseDownPos;
-                        float diff = delta.Y * (1.0f / height);
+                        float diff = -delta.Y * (1.0f / height);
                         key.Value = Math.Clamp(key.PrevValue - diff, 0, 1f);
 
                         GenerateCurve();
                     }
                 }
 
-
                 var color = LerpBetweenColors(colors[0], colors[1], colors[2], key.Value);
                 var keyColor = ImGui.ColorConvertFloat4ToU32(color);
 
-                ImGui.GetWindowDrawList().AddLine(keyPos, cpIn, 0xFFFFFFFF);
 
+                if (this.Type != AglCurve.CurveType.Linear)
+                    ImGui.GetWindowDrawList().AddLine(keyPos, cpIn, 0xFFFFFFFF);
 
                 ImGui.GetWindowDrawList().AddCircleFilled(keyPos, 10, 0xFFFFFFFF);
                 ImGui.GetWindowDrawList().AddCircleFilled(keyPos, 8, keyColor);
 
-                ImGui.GetWindowDrawList().AddCircleFilled(cpIn, 5, 0xFFFFFFFF);
+                if (this.Type != AglCurve.CurveType.Linear)
+                    ImGui.GetWindowDrawList().AddCircleFilled(cpIn, 5, 0xFFFFFFFF);
             }
         }
 
@@ -249,6 +272,15 @@ namespace Fushigi.ui.widgets
 
         private void GenerateCurve()
         {
+            if (Type == AglCurve.CurveType.Hermit2DSmooth)
+            {
+                Type = AglCurve.CurveType.Hermit2D;
+                Lut.Curve.Type = "Hermit2D";
+            }
+
+            for (int i = 0; i < KeyCount; i++)
+                Keys[i].Time = i / MathF.Max(KeyCount - 1, 1);
+
             if (this.Type == AglCurve.CurveType.Hermit)
             {
                 float[] data = new float[KeyCount * 2];
@@ -264,9 +296,19 @@ namespace Fushigi.ui.widgets
                 float[] data = new float[KeyCount * 3];
                 for (int i = 0; i < KeyCount; i++)
                 {
-                    data[i * 3] = this.Keys[i].Value;
-                    data[i * 3 + 1] = this.Keys[i].SlopeIn;
-                    data[i * 3 + 2] = this.Keys[i].SlopeOut;
+                    data[i * 3] = this.Keys[i].Time;
+                    data[i * 3 + 1] = this.Keys[i].Value;
+                    data[i * 3 + 2] = this.Keys[i].SlopeIn;
+                }
+                this.Lut.Curve.Data = data.ToList();
+            }
+            else if (this.Type == AglCurve.CurveType.Linear2D)
+            {
+                float[] data = new float[KeyCount * 2];
+                for (int i = 0; i < KeyCount; i++)
+                {
+                    data[i * 2] = this.Keys[i].Time;
+                    data[i * 2 + 1] = this.Keys[i].Value;
                 }
                 this.Lut.Curve.Data = data.ToList();
             }
@@ -316,8 +358,8 @@ namespace Fushigi.ui.widgets
             {
                 float time = index / (height - 1f);
 
-                float x = MathF.Min(AglCurve.Interpolate(CurveData, Type, time), 1f);
-                return new Vector2((time * width), height - x * height);
+                float x = Math.Clamp(AglCurve.Interpolate(CurveData, Type, time), 0f, 1f);
+                return new Vector2((time * width), 0 + x * height);
             }
 
             for (int i = 1; i < height; i++)
@@ -334,8 +376,6 @@ namespace Fushigi.ui.widgets
             var start = lut.ColorBegin.ToVector4();
             var middle = lut.ColorMiddle.ToVector4();
             var end = lut.ColorEnd.ToVector4();
-            var screenPos = ImGui.GetCursorScreenPos();
-
 
             if (ImGui.ColorEdit4($"Start Color##{label}start", ref start, ImGuiColorEditFlags.NoInputs))
             {
@@ -359,9 +399,6 @@ namespace Fushigi.ui.widgets
                 lut.ColorEnd = new EnvPalette.Color(end);
             }
 
-            var screenPosY = ImGui.GetCursorScreenPos().Y;
-
-            CalculateGradient(lut, new Vector2(screenPos.X, screenPosY), 520, 50);
         }
 
         public void CalculateGradientBG(EnvPalette.EnvSkyLut lut, Vector2 screenPos, int width, float height)
@@ -387,7 +424,7 @@ namespace Fushigi.ui.widgets
                 float time = i / (width - 1f);
 
                 //Use "X" to lerp between the colors to get
-                Vector4 color = LerpBetweenColors(colors[0], colors[1], colors[2], time);
+                Vector4 color = LerpBetweenColors(colors[2], colors[1], colors[0], time);
 
                 ImGui.GetWindowDrawList().AddRectFilled(
                     screenPos + new Vector2(0, height - time * height - 1),
@@ -395,49 +432,6 @@ namespace Fushigi.ui.widgets
             }
         }
 
-        public void CalculateGradient(EnvPalette.EnvSkyLut lut, Vector2 screenPos, int width, float height)
-        {
-            var pos = screenPos;
-
-            var type = AglCurve.CurveType.Linear;
-            if(lut.Curve != null)
-                type = lut.Curve.GetCurveType();
-
-            var data = new float[] { 0f, 1f };
-            if (lut.Curve != null)
-                data = lut.Curve.Data.ToArray();
-
-            Vector4[] colors = lut.UseMiddleColor ?
-                new Vector4[] { lut.ColorBegin.ToVector4(), lut.ColorMiddle.ToVector4(), lut.ColorEnd.ToVector4() } :
-                new Vector4[] { lut.ColorBegin.ToVector4(), lut.ColorEnd.ToVector4(), lut.ColorEnd.ToVector4() };
-
-            Vector4 LerpBetweenColors(Vector4 a, Vector4 b, Vector4 c, float t)
-            {
-                //bottom to top
-                if (!lut.UseMiddleColor)
-                    return Vector4.Lerp(a, b, t);
-
-                if (t < 0.5f) // Bottom to middle
-                    return Vector4.Lerp(a, b, t / 0.5f);
-                else // Middle to top
-                    return Vector4.Lerp(b, c, (t - 0.5f) / 0.5f);
-            }
-
-            for (int i = 0; i < width; i++)
-            {
-                float time = i / (width - 1f);
-                float x = 1;
-                if(lut.Curve != null)
-                   x = MathF.Min(AglCurve.Interpolate(data, type, time), lut.Curve.MaxX);
-
-                //Use "X" to lerp between the colors to get
-                Vector4 color = LerpBetweenColors(colors[0], colors[1], colors[2], x);
-
-                ImGui.GetWindowDrawList().AddRectFilled(
-                    screenPos + new Vector2(time * width - 1, 0),
-                    screenPos + new Vector2(time * width + 1, height), ImGui.ColorConvertFloat4ToU32(color));
-            }
-        }
 
         private void LoadLinear(float[] curve)
         {
@@ -469,9 +463,22 @@ namespace Fushigi.ui.widgets
             {
                 Keys.Add(new Key()
                 {
-                    Value = curve[i * 3],
-                    SlopeIn = curve[i * 3 + 1] - curve[i],
-                    SlopeOut = curve[i * 3 + 2] - curve[i],
+                    Time = curve[i * 3],
+                    Value = curve[i * 3 + 1],
+                    SlopeIn = curve[i * 3 + 2],
+                });
+            }
+        }
+
+        private void LoadLinear2D(float[] curve)
+        {
+            int num_keys = curve.Length / 2;
+            for (int i = 0; i < num_keys; i++)
+            {
+                Keys.Add(new Key()
+                {
+                    Time = curve[i * 2],
+                    Value = curve[i * 2 + 1],
                 });
             }
         }
@@ -481,6 +488,7 @@ namespace Fushigi.ui.widgets
             public float Value;
             public float SlopeIn;
             public float SlopeOut;
+            public float Time;
 
             public float PrevValue;
             public float PrevSlopeIn;

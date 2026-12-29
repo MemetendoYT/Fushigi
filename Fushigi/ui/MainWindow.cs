@@ -14,12 +14,9 @@ using Silk.NET.SDL;
 using Silk.NET.Windowing;
 using SixLabors.ImageSharp.Advanced;
 using SixLabors.ImageSharp.PixelFormats;
-using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using System.Threading.Tasks;
-using static Fushigi.RomFS.WorldEntry;
 
 namespace Fushigi.ui
 {
@@ -76,7 +73,6 @@ namespace Fushigi.ui
                         SetWindowIcon(1);
 
                         var io = ImGui.GetIO();
-                        io.ConfigFlags = ImGuiConfigFlags.NavEnableKeyboard;
 
                         var nativeConfig = ImGuiNative.ImFontConfig_ImFontConfig();
                         var iconConfig = ImGuiNative.ImFontConfig_ImFontConfig();
@@ -123,7 +119,9 @@ namespace Fushigi.ui
                             dpi = 96;
 
                         dpiScale = dpi / 96f;
+
                         io.ConfigWindowsMoveFromTitleBarOnly = true;
+                        io.ConfigMacOSXBehaviors = false;
 
                         ImGui.GetStyle().ScaleAllSizes(dpiScale);
 
@@ -948,11 +946,13 @@ namespace Fushigi.ui
                                 courseToClose = cs;
                         }
                         ImGui.EndTabBar();
+                        csSwitch = null;
                     }
                 }
-                ImGui.End();
+                else
+                    mSelectedCourseScene?.DrawUI(gl, delta);
 
-                csSwitch = null;
+                ImGui.End();
             }
 
             if (courseToClose != null)

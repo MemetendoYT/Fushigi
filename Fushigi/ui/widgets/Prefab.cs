@@ -295,7 +295,7 @@ public class Prefab
             if (hashMapActors.TryGetValue(link.mDest, out ulong newDst))
                 link.mDest = newDst;
 
-            links.Add(link);
+            courseScene.mEditContext.AddLink(link);
         }
 
         return prefabActors.mActors;
@@ -349,7 +349,7 @@ public class Prefab
             if (hashMapPoint.TryGetValue(link.mDestPoint, out ulong newPointDst))
                 link.mDestPoint = newPointDst;
 
-            links.Add(link);
+            courseScene.mEditContext.AddRailLink(link);
         }
 
         return prefabRails.mRails;
@@ -405,9 +405,9 @@ public class Prefab
             var actorsArray = courseScene.selectedArea.LoadPrefab(prefab, levelBytes, "Actor");
             var linksArray = courseScene.selectedArea.LoadPrefab(prefab, levelBytes, "Links");
 
+            var batch = ctx.BeginBatchAction();
             var prefabActors = CreatePrefab(placement, prefab, levelBytes, areaHash);
 
-            var batch = ctx.BeginBatchAction();
             foreach (var actor in prefabActors)
             {
                 var i = 0;

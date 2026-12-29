@@ -180,14 +180,14 @@ namespace Fushigi.gl.Bfres
         }
 
         string FragShader = 
-            @"#version 450 
+            @"#version 330 core
             out vec4 FragColor; 
             void main() { 
                 FragColor = vec4(1.0f, 0.0f, 0.0f, 1.0f);
             }";
 
         string VertexShader =
-            @"#version 450
+            @"#version 330 core
             layout (location = 0) in vec3 aPosition;
             uniform mat4 mtxCam;
             uniform mat4 mtxMdl;
@@ -370,6 +370,7 @@ namespace Fushigi.gl.Bfres
                 {
                     //Get external textures (ie shadow maps, cubemaps, etc)
                     var external_texture = GetExternalTexture(gl, sampler);
+
                     if (external_texture != null)
                         tex = external_texture;
                 }

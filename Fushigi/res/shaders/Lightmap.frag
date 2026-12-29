@@ -1,12 +1,12 @@
 ﻿#version 330 core
 in vec2 texCoord;
 
-out vec4 FragColor0;
-out vec4 FragColor1;
-out vec4 FragColor2;
-out vec4 FragColor3;
-out vec4 FragColor4;
-out vec4 FragColor5;
+layout (location = 0) out vec4 FragColor0;
+layout (location = 1) out vec4 FragColor1;
+layout (location = 2) out vec4 FragColor2;
+layout (location = 3) out vec4 FragColor3;
+layout (location = 4) out vec4 FragColor4;
+layout (location = 5) out vec4 FragColor5;
 
 const int MAX_LIGHTS = 6;
 

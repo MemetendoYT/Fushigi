@@ -130,7 +130,7 @@ namespace Fushigi.gl
             this.Width = (uint)width;
             this.Height = (uint)height;
 
-            this.InternalFormat = InternalFormat.Rgba;
+            this.InternalFormat = InternalFormat.Rgba16f;
             this.PixelFormat = Silk.NET.OpenGL.PixelFormat.Rgba;
             this.PixelType = Silk.NET.OpenGL.PixelType.Float;
 

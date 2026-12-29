@@ -84,30 +84,20 @@ namespace Fushigi.env
         }
         bool IsValidPalette(EnvPalette p)
         {
-            return p != null &&
-                   p.Fog != null &&
-                   p.Fog.Main != null &&
+            return p?.Fog?.Main != null &&
                    p.Fog.MainWorld != null &&
                    p.Fog.Cloud != null &&
                    p.Fog.CloudWorld != null &&
-                   p.CharLight != null &&
-                   p.CloudLight != null &&
-                   p.FieldLight != null &&
-                   p.DvLight != null &&
-                   p.ObjLight != null &&
-                   p.Rim != null &&
                    p.Emission != null &&
                    p.Shadow != null &&
-                   p.EnvColor != null &&
-                   p.Sky != null;
+                   p.EnvColor != null;
         }
 
         public void Lerp(EnvPalette prevPalette, EnvPalette nextPalette, float ratio)
         {
-            //if (!IsValidPalette(prevPalette) || !IsValidPalette(nextPalette))
-            //{
-            //    return;
-            //}
+            if (!IsValidPalette(prevPalette) || !IsValidPalette(nextPalette))
+                return;
+           
 
             void LerpFog(EnvFog fogDst, EnvFog fogA, EnvFog fogB)
             {
@@ -452,7 +442,6 @@ namespace Fushigi.env
             public EnvSkyLut LutTexLeftTop { get; set; }
             public EnvSkyLut LutTexRightTop { get; set; }
             public EnvSkyLut LutTexTop { get; set; }
-
         }
 
         [Serializable]
@@ -465,9 +454,12 @@ namespace Fushigi.env
             public bool UseMiddleColor { get; set; }
             public EnvSkyLutCurve Curve { get; set; }
 
-            public static byte[] Lerp(EnvSkyLut previous, EnvSkyLut next, float t)
+            public static float[] Lerp(EnvSkyLut previous, EnvSkyLut next, float t)
             {
-                byte[] data_bytes = new byte[64 * 4];
+                if (previous == null || next == null)
+                    return new float[64 * 4];
+
+                float[] data_bytes = new float[64 * 4];
 
                 float[] rgba32_1 = previous.ComputeRgba32(64);
                 float[] rgba32_2 = next.ComputeRgba32(64);
@@ -475,7 +467,7 @@ namespace Fushigi.env
                 for (int i = 0; i < rgba32_1.Length; i++)
                 {
                     float v = MathUtil.Lerp(rgba32_1[i], rgba32_2[i], t);
-                    data_bytes[i] = (byte)(v * 255);
+                    data_bytes[i] = v;
                 }
                 return data_bytes;
             }
@@ -534,9 +526,9 @@ namespace Fushigi.env
                     //Use "X" to lerp between the colors to get
                     Vector4 color = LerpBetweenColors(colors[0], colors[1], colors[2], x);
 
-                    buffer[i + 0] = Math.Clamp(color.X, 0, 1f);
-                    buffer[i + 1] = Math.Clamp(color.Y, 0, 1f);
-                    buffer[i + 2] = Math.Clamp(color.Z, 0, 1f);
+                    buffer[i + 0] = Math.Clamp(color.X, 0, 1f) * Intensity;
+                    buffer[i + 1] = Math.Clamp(color.Y, 0, 1f) * Intensity;
+                    buffer[i + 2] = Math.Clamp(color.Z, 0, 1f) * Intensity;
                     buffer[i + 3] = Math.Clamp(color.W, 0, 1f);
                 }
                 return buffer;

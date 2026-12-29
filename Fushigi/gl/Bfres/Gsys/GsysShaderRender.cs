@@ -115,6 +115,7 @@ namespace Fushigi.gl.Bfres
 
                 case "gsys_normalized_linear_depth":return GsysResources.LinearNormalizedDepth;
                 case "gsys_half_normalized_linear_depth": return GsysResources.HalfLinearNormalizedDepth;
+                case "gsys_color_buffer": return GsysResources.ColorBuffer;
             }
             return base.GetExternalTexture(gl, sampler);
         }

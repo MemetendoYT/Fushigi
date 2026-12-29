@@ -458,6 +458,9 @@ namespace Fushigi.ui.widgets
 
             SelectActorAndLayerPanel();
 
+            if (showPaletteWindow)
+                envPaletteWindow.Draw(ref showPaletteWindow, mPopupModalHost, selectedArea, gl);
+
             if (!course.IsWorldMap)
             {
                 SimultaneousGroupPanel();
@@ -479,8 +482,6 @@ namespace Fushigi.ui.widgets
             }
 
             ulong selectionVersionBefore = areaScenes[selectedArea].EditContext.SelectionVersion;
-
-            //bool status = ImGui.Begin("Viewports", ImGuiWindowFlags.NoNav);
 
             if (ImGui.BeginTabBar("ViewportTabs"))
             {
@@ -536,11 +537,6 @@ namespace Fushigi.ui.widgets
                         var io = ImGui.GetIO();
 
                         bool viewportActive = ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows);
-
-                        if (viewportActive)
-                            io.ConfigFlags &= ~ImGuiConfigFlags.NavEnableKeyboard;
-                        else
-                            io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
 
                         var size = ImGui.GetContentRegionAvail();
                         var drawPos = ImGui.GetCursorScreenPos();
@@ -1004,7 +1000,7 @@ namespace Fushigi.ui.widgets
             var area = selectedArea;
             var editContext = areaScenes[area].EditContext;
             var view = viewports[area];
-            if (ImGui.Begin("Minimap", ImGuiWindowFlags.NoNav))
+            if (ImGui.Begin("Minimap"))
             {
 
                 var widgetTopLeft = ImGui.GetCursorScreenPos();
@@ -1362,9 +1358,6 @@ namespace Fushigi.ui.widgets
                 var ctx = areaScenes[selectedArea].EditContext;
                 TalkingFlower.Draw(ref showTalkingFlower, mPopupModalHost, ctx);
             }
-
-            if (showPaletteWindow)
-                envPaletteWindow.Draw(ref showPaletteWindow, mPopupModalHost, area, gl);
 
             if (showGlobalLinkWindow)
                 DrawGlobalLinksPanel(ref showGlobalLinkWindow, mPopupModalHost, gLink, linkNumb);

@@ -169,6 +169,9 @@ namespace Fushigi.course
             {
                 BymlArrayNode? linksArray = root["Links"] as BymlArrayNode;
                 mLinkHolder = new(linksArray);
+
+                var actorHashes = GetActors().Select(x => x.mHash).ToHashSet();
+                mLinkHolder.mLinks.RemoveAll(x => !actorHashes.Contains(x.mSource) || !actorHashes.Contains(x.mDest));
             }
             else
             {

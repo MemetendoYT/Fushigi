@@ -703,9 +703,20 @@ namespace Fushigi.ui.widgets
             if(!OperatingSystem.IsMacOS())
                 gl.ClipControl(ClipControlOrigin.UpperLeft, ClipControlDepth.ZeroToOne);
 
-            RenderTiles(this.Camera);
             //Display skybox
             EnvironmentData.RenderSky(gl, this.Camera);
+
+            GsysShaderRender.GsysResources.ColorBuffer.Bind();
+            gl.CopyTexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, 0, 0, Framebuffer.Width, Framebuffer.Height, 0);
+
+            if (OperatingSystem.IsMacOS())
+            {
+                MacSupport.FlipFramebuffer(gl, GsysShaderRender.GsysResources.ColorBuffer.ID, (int)Framebuffer.Width, (int)Framebuffer.Height);
+                Framebuffer.Bind();
+                GsysShaderRender.GsysResources.UserTexture1 = GsysShaderRender.GsysResources.ColorBuffer;
+            }
+
+            RenderTiles(this.Camera);
 
             // Actors are listed in the order they were pulled from the yaml.
             // So they are ordered by depth for rendering.

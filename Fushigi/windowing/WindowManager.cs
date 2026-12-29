@@ -1,5 +1,5 @@
-﻿using Fushigi.util;
-using Silk.NET.Core;
+﻿using System.Diagnostics;
+using Fushigi.util;
 using Silk.NET.Core.Contexts;
 using Silk.NET.Input;
 using Silk.NET.Maths;
@@ -111,6 +111,8 @@ namespace Fushigi.windowing
                     sPendingInits.Clear();
                 }
 
+                var frameTimer = Stopwatch.StartNew();
+
                 for (int i = 0; i < sWindows.Count; i++)
                 {
                     var (window, res) = sWindows[i];
@@ -121,6 +123,23 @@ namespace Fushigi.windowing
 
                     if (!window.IsClosing)
                         window.DoRender();
+
+                    // Cap the fraemrate on MacOS
+                    if (OperatingSystem.IsMacOS())
+                    {
+                        double waitTime = 1.0 / (window.Monitor?.VideoMode.RefreshRate ?? 60);
+
+                        if (waitTime > 1)
+                            waitTime = 1.0 / 60;
+
+                        double frameTime = frameTimer.Elapsed.TotalSeconds;
+                        int duration = (int)(1000.0 * (waitTime - frameTime));
+
+                        if (duration > 0)
+                            Thread.Sleep(duration);
+
+                        frameTimer.Restart();
+                    }
 
                     if (window.IsClosing)
                     {

@@ -1,11 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using static System.Runtime.InteropServices.JavaScript.JSType;
-
-namespace Fushigi.agl
+﻿namespace Fushigi.agl
 {
     public class AglCurve
     {
@@ -100,7 +93,7 @@ namespace Fushigi.agl
             if (t < 0)
                 return f[0];
 
-            int n = (int)numUses / 3;
+            int n = (int)numUses / 2;
             if (f[2 * (n - 1)] <= t)
                 return f[2 * (n - 1) + 1];
 
@@ -154,8 +147,6 @@ namespace Fushigi.agl
             SinPow2 = 5,
             Linear2D = 6,
             Hermit2D = 7,
-            Step2D = 8,
-            NonUniformSpline = 9,
             Hermit2DSmooth = 10,
         };
     }

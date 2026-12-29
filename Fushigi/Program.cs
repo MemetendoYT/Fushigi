@@ -5,9 +5,6 @@ using System.Runtime.InteropServices;
 using Fushigi.windowing;
 using Fushigi.Logger;
 using Fushigi;
-using System;
-using System.Diagnostics;
-using FuzzySharp;
 
 internal class Program
 {
@@ -22,6 +19,9 @@ internal class Program
             Console.ForegroundColor = ConsoleColor.Green;
             Console.WriteLine(".NET 8 found.");
             Console.ResetColor();
+
+            if (OperatingSystem.IsMacOS())
+                Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 
             RunFushigi();
         } else

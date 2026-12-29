@@ -112,25 +112,25 @@ namespace Fushigi.gl.Bfres
 
             // Top
             if (sky.LutTexTop != null)
-                TopTexture.Load(64, 1, sky.LutTexTop.ComputeRgba8());
+                TopTexture.Load(64, 1, sky.LutTexTop.ComputeRgba32());
             else
                 TopTexture.Load(64, 1, EmptyLut);
 
             // Left
             if (sky.LutTexLeft != null)
-                LeftTexture.Load(64, 1, sky.LutTexLeft.ComputeRgba8());
+                LeftTexture.Load(64, 1, sky.LutTexLeft.ComputeRgba32());
             else
                 LeftTexture.Load(64, 1, EmptyLut);
 
             // TopLeft
             if (sky.LutTexLeftTop != null)
-                TopLeftTexture.Load(64, 1, sky.LutTexLeftTop.ComputeRgba8());
+                TopLeftTexture.Load(64, 1, sky.LutTexLeftTop.ComputeRgba32());
             else
                 TopLeftTexture.Load(64, 1, EmptyLut);
 
             // TopRight
             if (sky.LutTexRightTop != null)
-                TopRightTexture.Load(64, 1, sky.LutTexRightTop.ComputeRgba8());
+                TopRightTexture.Load(64, 1, sky.LutTexRightTop.ComputeRgba32());
             else
                 TopRightTexture.Load(64, 1, EmptyLut);
 
