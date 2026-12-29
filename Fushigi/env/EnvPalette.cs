@@ -12,6 +12,8 @@ namespace Fushigi.env
     {
         [BymlIgnore]
         public string Name { get; set; }
+
+        [BymlProperty("$parent")]
         public string parent { get; set; }
         public EnvBloom Bloom { get; set; }
 
@@ -70,15 +72,26 @@ namespace Fushigi.env
 
             string local_path = Path.Combine("Gyml", "Gfx", "EnvPaletteParam", $"{name}.game__gfx__EnvPaletteParam.bgyml");
             string file_path = FileUtil.FindContentPath(local_path);
+
             if (!File.Exists(file_path))
             {
-                //Debug.Fail(null);
                 Name = null;
                 return;
             }
 
             var byml = new Byml.Byml(new MemoryStream(File.ReadAllBytes(file_path)));
-            this.Load((BymlHashTable)byml.Root);
+
+            var root = (BymlHashTable)byml.Root;
+
+            parent = null;
+            if (root.ContainsKey("$parent"))
+            {
+                string parentPath = ((BymlNode<string>)root["$parent"]).Data;
+                Load(Path.GetFileName(parentPath).Split('.')[0]);
+                Name = name;
+            }
+
+            this.Load(root);
             Normalize();
 
         }
