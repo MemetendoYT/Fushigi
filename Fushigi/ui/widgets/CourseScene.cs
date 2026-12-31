@@ -561,7 +561,7 @@ namespace Fushigi.ui.widgets
                         KeyboardModifier modifiers = KeyboardModifier.None;
                         if (ImGui.GetIO().KeyShift) modifiers |= KeyboardModifier.Shift;
                         if (ImGui.GetIO().KeyAlt) modifiers |= KeyboardModifier.Alt;
-                        if (OperatingSystem.IsMacOS() ? ImGui.GetIO().KeySuper : ImGui.GetIO().KeyCtrl)
+                        if (ImGui.GetIO().KeyCtrl)
                             modifiers |= KeyboardModifier.CtrlCmd;
 
 

@@ -236,23 +236,13 @@ namespace Fushigi.util
 
         public static void AppendRecentCourse(string courseName)
         {
-            // please let me know if this isn't a good implementation
-            if (AppSettings.RecentCourses.Count == MaxRecents)
-            {
-                // since we only store the last 10, we push our array once to the left
-                // then our new entry is appended on the 9th index
-                var oldArray = AppSettings.RecentCourses.ToArray();
-                var newArray = new string?[oldArray.Length];
-                Array.Copy(oldArray, 1, newArray, 0, oldArray.Length - 1);
+            AppSettings.RecentCourses.Remove(courseName);
+            AppSettings.RecentCourses.Add(courseName);
 
-                AppSettings.RecentCourses = [.. newArray];
-                // put our brand new path at 9
-                AppSettings.RecentCourses[MaxRecents - 1] = courseName;
-            }
-            else
-            {
-                AppSettings.RecentCourses.Add(courseName);
-            }
+            if (AppSettings.RecentCourses.Count > MaxRecents)
+                AppSettings.RecentCourses.RemoveAt(0);
+
+            Save();
         }
 
         public static string? GetLatestCourse()

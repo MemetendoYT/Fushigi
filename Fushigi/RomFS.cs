@@ -120,7 +120,7 @@ namespace Fushigi
             if (File.Exists(malsPath))
             {
                 LevelNameSARC = new SARC.SARC(new(FileUtil.DecompressFile(malsPath)));
-                courseNamesMSBT = new MsbtFile(new MemoryStream(LevelNameSARC.OpenFile("GameMsg/Name_Course.msbt")));
+                courseNamesMSBT = new MsbtFile(new MemoryStream(LevelNameSARC.OpenFile("GameMsg/Name_CourseRemoveLineFeed.msbt")));
                 worldNames = new MsbtFile(new MemoryStream(LevelNameSARC.OpenFile("GameMsg/Name_World.msbt"))).Messages;
             }
             string[] loadFiles;
@@ -136,7 +136,10 @@ namespace Fushigi
                 Array.Reverse(loadFiles);
             }
             else
+            {
                 loadFiles = GetFiles(Path.Combine("Stage", "WorldMapInfo"));
+                Array.Sort(loadFiles);
+            }
 
             foreach (string loadFile in loadFiles)
             {

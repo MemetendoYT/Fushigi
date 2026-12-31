@@ -78,10 +78,10 @@ namespace Fushigi.ui.widgets
 
             var width = ImGui.GetWindowWidth() - 100;
 
-            ImGui.SetNextItemWidth(150 * MainWindow.dpiScale);
+            ImGui.SetNextItemWidth(100 * MainWindow.dpiScale);
 
             bool isSinCos = Type is AglCurve.CurveType.Sin or AglCurve.CurveType.Cos or AglCurve.CurveType.SinPow2;
-            if (ImGui.BeginCombo("##CurveTypes", Type.ToString()))
+            if (ImGui.BeginCombo("Curve Type", Type.ToString()))
             {
                 foreach (var type in Enum.GetValues<AglCurve.CurveType>())
                 {
@@ -108,8 +108,8 @@ namespace Fushigi.ui.widgets
             if (!isSinCos)
             {
                 ImGui.SameLine();
-                ImGui.SetNextItemWidth(150 * MainWindow.dpiScale);
-                if (ImGui.InputInt("##Key Count", ref KeyCount, 1, 1))
+                ImGui.SetNextItemWidth(100 * MainWindow.dpiScale);
+                if (ImGui.InputInt("Key Count", ref KeyCount, 1, 1))
                 {
                     if (KeyCount <= 0)
                         KeyCount = 1;
@@ -130,36 +130,33 @@ namespace Fushigi.ui.widgets
                 }
             }
 
-            ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * MainWindow.dpiScale);
+
+            if (isSinCos)
+                ImGui.SameLine();
+
             float intensity = Lut.Intensity;
-            if (ImGui.DragFloat("##Intensity", ref intensity, 0.01f))
+            if (ImGui.DragFloat("Intensity", ref intensity, 0.01f))
                 Lut.Intensity = intensity;
 
-            var pos = ImGui.GetCursorPos();
-
-            int yOffset = 0;
             if (isSinCos)
             {
-                ImGui.SetNextItemWidth(150 * MainWindow.dpiScale);
+                ImGui.SetNextItemWidth(100 * MainWindow.dpiScale);
                 ImGui.DragFloat("Frequency", ref CurveData[0], 0.1f);
 
                 ImGui.SameLine();
-                ImGui.SetNextItemWidth(150 * MainWindow.dpiScale);
+                ImGui.SetNextItemWidth(100 * MainWindow.dpiScale);
                 ImGui.DragFloat("Amplitude", ref CurveData[1], 0.01f);
                 Lut.Curve.Data = CurveData.ToList();
-                yOffset = 40;
             }
-
-            int height = Math.Max((int)ImGui.GetContentRegionAvail().Y - 50, 50);
-
-            ImGui.SetCursorPosX(pos.X + 40);
-            ImGui.SetCursorPosY(pos.Y + yOffset);
 
             DrawGradientTop(Lut, "gradient");
 
+            var pos = ImGui.GetCursorPos();
+            int height = Math.Max((int)ImGui.GetContentRegionAvail().Y - 50, 50);
+
             ImGui.SetCursorPosX(pos.X + 40);
-            ImGui.SetCursorPosY(pos.Y + yOffset + 40);
+            ImGui.SetCursorPosY(pos.Y + 10);
 
             var screenPos = ImGui.GetCursorScreenPos();
             var scaleFactor = new Vector2(width, height);

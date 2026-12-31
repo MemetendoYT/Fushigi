@@ -849,7 +849,7 @@ namespace Fushigi.ui.widgets
                 modifiers |= KeyboardModifier.Shift;
             if (ImGui.GetIO().KeyAlt)
                 modifiers |= KeyboardModifier.Alt;
-            if (OperatingSystem.IsMacOS() ? ImGui.GetIO().KeySuper : ImGui.GetIO().KeyCtrl)
+            if (ImGui.GetIO().KeyCtrl)
                 modifiers |= KeyboardModifier.CtrlCmd;
 
         }

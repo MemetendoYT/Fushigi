@@ -160,7 +160,7 @@ BgUnitThroughPassge
 BindRetryPoint
 bindScrollLimitTag
 bindShabonPlayerLimitTag
-Rotation Screw Decoration
+BisuRotate
 BisuRotateMini
 BiyonSquatReciprocateTag
 BlockChikuwaControlTag

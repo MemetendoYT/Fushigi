@@ -193,7 +193,6 @@ namespace Fushigi.ui
                             Logger.Logger.LogMessage("MainWindow", $"Reload course {mCurrentCourseName}!");
                             await LoadCourseWithProgressBar(mCurrentCourseName);
                             BfresCache.Clear();
-                            UserSettings.AppendRecentCourse(mCurrentCourseName);
                             CourseSave.saveStatus = true;
                         }
                     }).ConfigureAwait(false);
@@ -270,11 +269,17 @@ namespace Fushigi.ui
 
             Task.Run(async () =>
             {
-                if(await TryCloseCourse())
+                bool unsaved = courseScenes.Any(x => x.hasUnsavedChanges);
+
+                if (unsaved)
                 {
-                    mSkipCloseTest = true;
-                    mWindow.Close();
+                    var result = await CloseConfirmationDialog.ShowDialog(this);
+                    if (result != CloseConfirmationDialog.DialogResult.Yes)
+                        return;
                 }
+
+                mSkipCloseTest = true;
+                mWindow.Close();
             }).ConfigureAwait(false); //fire and forget
         }
 
@@ -645,10 +650,10 @@ namespace Fushigi.ui
                 mCurrentCourseName = selectedCourse;
                 Logger.Logger.LogMessage("MainWindow", $"Selected course {mCurrentCourseName}!");
                 await LoadCourseWithProgressBar(mCurrentCourseName);
-                UserSettings.AppendRecentCourse(mCurrentCourseName);
                 CourseSave.saveStatus = true;
             }).ConfigureAwait(false); //fire and forget
         }
+
         void DrawMainMenu()
         {
             if (ImGui.BeginMainMenuBar())
@@ -657,6 +662,24 @@ namespace Fushigi.ui
                 {
                     if (ImGui.MenuItem("Settings"))
                         mIsShowPreferenceWindow = true;
+
+                    ImGui.Separator();
+
+                    if (ImGui.MenuItem("Regenerate Parameter Database", ParamDB.sIsInit))
+                        _ = LoadParamDBWithProgressBar(this);
+
+                    if (ImGui.MenuItem("Regenerate Sizetable", !string.IsNullOrEmpty(RomFS.GetRoot()) && !string.IsNullOrEmpty(UserSettings.GetModRomFSPath())))
+                        SaveRSTBWithProgressBar();
+
+                    ImGui.Separator();
+                    if (ImGui.MenuItem("Update Translation JSON"))
+                        UpdateEnglishNamesFromGitHub();
+
+                    ImGui.Separator();
+
+                    /* a ImGUI menu item that just closes the application */
+                    if (ImGui.MenuItem("Close"))
+                        mWindow.Close();
 
                     ImGui.EndMenu();
                 }
@@ -678,15 +701,13 @@ namespace Fushigi.ui
                     iconMax
                 );
 
-                if (ImGui.BeginMenu("File"))
+                if (ImGui.BeginMenu("Course"))
                 {
                     if (!string.IsNullOrEmpty(RomFS.GetRoot()) &&
                         !string.IsNullOrEmpty(UserSettings.GetModRomFSPath()))
                     {
                         if (ImGui.MenuItem("Open Course"))
-                        {
                             OpenCourse();
-                        }
 
                         // Reload Course
                         if (ImGui.MenuItem("Reload Course"))
@@ -700,14 +721,13 @@ namespace Fushigi.ui
                                 {
                                     Logger.Logger.LogMessage("MainWindow", $"Reload course {mCurrentCourseName}!");
                                     await LoadCourseWithProgressBar(mCurrentCourseName);
-                                    UserSettings.AppendRecentCourse(mCurrentCourseName);
                                     CourseSave.saveStatus = true;
                                 }
                             }).ConfigureAwait(false); //fire and forget
                         }
 
 
-                        if (ImGui.MenuItem("Change Course Slot"))
+                        if (ImGui.MenuItem("Change Course Slot") && mSelectedCourseScene != null)
                             RenameLevel();
 
 
@@ -749,66 +769,14 @@ namespace Fushigi.ui
                                 CourseSave.Save(false, mSelectedCourseScene.course);
                             }
                         }
-
-                        ImGui.Separator();
-
-                        if (ImGui.MenuItem("Blank out baked collisions") && mSelectedCourseScene != null)
-                        {
-                            string directory = Path.Combine(UserSettings.GetModRomFSPath(), "Phive", "StaticCompoundBody");
-
-                            if (!Directory.Exists(directory))
-                                Directory.CreateDirectory(directory);
-
-                            foreach (var area in mSelectedCourseScene.GetCourse().GetAreas())
-                            {
-                                var filePath = Path.Combine(directory, $"{area.GetName()}.Nin_NX_NVN.bphsc.zs");
-                                File.Copy(Path.Combine(AppContext.BaseDirectory, "res", "BlankStaticCompoundBody.bphsc.zs"),
-                                    filePath, overwrite: true);
-                            }
-                        }
-
-
-                        if(ImGui.MenuItem("Regenerate Sizetable")) {
-                            SaveRSTBWithProgressBar();
-                        }
-
-                        ImGui.Separator();
-
-                        if (ImGui.MenuItem("Reset Area"))
-                        {
-                            CourseScene.blankLevel = true;
-                        }
-
-                        if (ImGui.MenuItem("Use this area as template"))
-                        {
-                            var area = mSelectedCourseScene.selectedArea;
-                            area.mAreaParams.Save(null, "", "", true);
-                            area.Save(null, "", true);
-
-
-                        }
-                        ImGui.PopStyleColor();
-
                     }
+                    ImGui.PopStyleColor();
 
-                    ImGui.Separator();
-
-                    if (ImGui.MenuItem("Update Translation JSON"))
-                    {
-                        UpdateEnglishNamesFromGitHub();
-                    }
-
-                    ImGui.Separator();
-
-                    /* a ImGUI menu item that just closes the application */
-                    if (ImGui.MenuItem("Close"))
-                        mWindow.Close();
-
-                    /* end File menu */
+                    /* end Course menu */
                     ImGui.EndMenu();
                 }
-            
-                if (ImGui.BeginMenu("Edit"))
+
+                if (ImGui.BeginMenu("Edit", mSelectedCourseScene != null))
                 {
                     if (ImGui.MenuItem("Undo"))
                         mSelectedCourseScene?.Undo();
@@ -818,12 +786,33 @@ namespace Fushigi.ui
 
                     ImGui.Separator();
 
-                    if (ImGui.MenuItem("Reset User Interface"))
-                        reloadIni = true;
-
-                    if (ImGui.MenuItem("Regenerate Parameter Database", ParamDB.sIsInit))
+                    if (ImGui.MenuItem("Reset Area"))
                     {
-                        _ = LoadParamDBWithProgressBar(this);
+                        CourseScene.blankLevel = true;
+                    }
+
+                    if (ImGui.MenuItem("Use this area as template"))
+                    {
+                        var area = mSelectedCourseScene.selectedArea;
+                        area.mAreaParams.Save(null, "", "", true);
+                        area.Save(null, "", true);
+                    }
+
+                    ImGui.Separator();
+
+                    if (ImGui.MenuItem("Blank out baked collisions") && mSelectedCourseScene != null)
+                    {
+                        string directory = Path.Combine(UserSettings.GetModRomFSPath(), "Phive", "StaticCompoundBody");
+
+                        if (!Directory.Exists(directory))
+                            Directory.CreateDirectory(directory);
+
+                        foreach (var area in mSelectedCourseScene.GetCourse().GetAreas())
+                        {
+                            var filePath = Path.Combine(directory, $"{area.GetName()}.Nin_NX_NVN.bphsc.zs");
+                            File.Copy(Path.Combine(AppContext.BaseDirectory, "res", "BlankStaticCompoundBody.bphsc.zs"),
+                                filePath, overwrite: true);
+                        }
                     }
 
                     /* end Edit menu */
@@ -832,9 +821,11 @@ namespace Fushigi.ui
 
                 if (ImGui.BeginMenu("Help"))
                 {
-                    if(ImGui.MenuItem("Keyboard Shortcuts")) {
+                    if(ImGui.MenuItem("Keyboard Shortcuts")) 
                         showShortcuts = true;
-                    }
+
+                    if (ImGui.MenuItem("Reset User Interface"))
+                        reloadIni = true;
 
                     ImGui.EndMenu();
                 }
@@ -938,6 +929,9 @@ namespace Fushigi.ui
 
                                 cs.hasUnsavedChanges = !CourseSave.saveStatus;
 
+                                if (UserSettings.GetLatestCourse() != mCurrentCourseName)
+                                    UserSettings.AppendRecentCourse(mCurrentCourseName);
+
                                 cs.DrawUI(gl, delta);
                                 ImGui.EndTabItem();
                             }
@@ -960,10 +954,15 @@ namespace Fushigi.ui
                 var cs = courseToClose;
                 Task.Run(async () =>
                 {
-                    if (await TryCloseCourse())
-                        closeCourse(cs); 
-                });
+                    if (cs.hasUnsavedChanges)
+                    {
+                        var result = await CloseConfirmationDialog.ShowDialog(this);
+                        if (result != CloseConfirmationDialog.DialogResult.Yes)
+                            return;
+                    }
 
+                    closeCourse(cs);
+                });
             }
 
             if (mIsShowPreferenceWindow)

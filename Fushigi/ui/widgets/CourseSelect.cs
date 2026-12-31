@@ -1,7 +1,6 @@
 ﻿using Fushigi.ui.modal;
 using Fushigi.util;
 using ImGuiNET;
-using Silk.NET.OpenGL;
 using System.Numerics;
 
 namespace Fushigi.ui.widgets
@@ -25,7 +24,6 @@ namespace Fushigi.ui.widgets
         string? selectedWorld;
         string? selectedCourseName;
         public static Vector2 thumbnailSize = new(200f, 112.5f);
-        float worldNameSize = 12f;
 
         public CourseSelect(string? selectedCourseName = null)
         {

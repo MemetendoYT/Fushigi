@@ -24,7 +24,8 @@ namespace Fushigi.ui.widgets
         public EnvSkyLut CurrentLut;
         private Dictionary<string, AglCurveEditor> CurveEditors = new();
         private string section;
-
+        private List<string> selectedList;
+        private int selectedIndex;
         private static readonly Dictionary<string, string> LocationType = new Dictionary<string, string>()
         {
             { "None", "" },
@@ -124,6 +125,10 @@ namespace Fushigi.ui.widgets
                 PaletteDropdown();
 
                 ImGui.BeginChild("Components", new Vector2(210 * MainWindow.dpiScale, 0), ImGuiChildFlags.Borders | ImGuiChildFlags.ResizeX);
+
+                if (ImGui.Button("Save Palette", new Vector2(-1, 0)))
+                    CourseSave.Save(false, null, EnvPalette);
+
                 ImGui.SeparatorText("Post Processing");
                     EnvPalette.IsApplyBloom = RenderToggleUI("Bloom", EnvPalette.IsApplyBloom, EnvPalette.Bloom == null);
                     EnvPalette.IsApplyDOF = RenderToggleUI("Depth of Field", EnvPalette.IsApplyDOF, EnvPalette.DOF == null);
@@ -399,7 +404,7 @@ namespace Fushigi.ui.widgets
 
         private void PaletteDropdown()
         {
-            void SelectPalette(string name, string palette)
+            void SelectPalette(string name, string palette, List<string> paletteList = null, int index = 0)
             {
                 if (string.IsNullOrEmpty(palette))
                     return;
@@ -407,21 +412,14 @@ namespace Fushigi.ui.widgets
                 palette = palette.Replace("Work/Gyml/Gfx/EnvPaletteParam/", "");
                 palette = palette.Replace(".game__gfx__EnvPaletteParam.gyml", "");
 
-                //  Work / Gyml / Gfx / EnvPaletteParam / AW_Hajimari_Sougen_HajimariDokan.game__gfx__EnvPaletteParam.gyml
-
                 bool selected = this.EnvPalette?.Name == palette;
                 if (ImGui.Selectable($"{name} : {palette}", selected))
                 {
-                    //if (CanTransition(EnvPalette?.Name, palette))
-                    //{
-                        AreaResourceManager.ActiveArea.TransitionEnvPalette(EnvPalette?.Name, palette);
-                        EnvPalette.Load(palette);
-                    //}
-                    //else
-                    //{
-                    //    EnvPalette.Load(palette);
-                    //    this.Update();
-                    //}
+                    AreaResourceManager.ActiveArea.TransitionEnvPalette(EnvPalette?.Name, palette);
+                    EnvPalette.Load(palette);
+
+                    selectedList = paletteList;
+                    selectedIndex = index;
                 }
                 if (selected)
                     ImGui.SetItemDefaultFocus();
@@ -433,27 +431,26 @@ namespace Fushigi.ui.widgets
 
                 if (this.AreaParam.EnvPaletteSetting.WonderPaletteList != null)
                 {
-                    foreach (var palette in this.AreaParam.EnvPaletteSetting.WonderPaletteList)
-                        SelectPalette($"Wonder Palette", palette);
+                    var wonderList = this.AreaParam.EnvPaletteSetting.WonderPaletteList;
+                    for (int i = 0; i < wonderList.Count; i++)
+                        SelectPalette($"Wonder Palette {i + 1}", wonderList[i], wonderList, i);
                 }
                 if (this.AreaParam.EnvPaletteSetting.TransPaletteList != null)
                 {
-                    foreach (var palette in this.AreaParam.EnvPaletteSetting.TransPaletteList)
-                        SelectPalette($"Transition Palette", palette);
+                    var transList = this.AreaParam.EnvPaletteSetting.TransPaletteList;
+                    for (int i = 0; i < transList.Count; i++)
+                        SelectPalette($"Transition Palette {i + 1}", transList[i], transList, i);
                 }
                 if (this.AreaParam.EnvPaletteSetting.EventPaletteList != null)
                 {
-                    foreach (var palette in this.AreaParam.EnvPaletteSetting.EventPaletteList)
-                        SelectPalette($"Event Palette", palette);
+                    var eventList = this.AreaParam.EnvPaletteSetting.EventPaletteList;
+                    for (int i = 0; i < eventList.Count; i++)
+                        SelectPalette($"Event Palette {i + 1}", eventList[i], eventList, i);
                 }
                 ImGui.EndCombo();
             }
-            ImGui.SameLine(ImGui.GetColumnWidth() - (80 * MainWindow.dpiScale));
-            if (ImGui.Button("Save Palette")) {
-                CourseSave.Save(false, null, EnvPalette);
-            }
-
-            if (ImGui.BeginCombo("EnvPalette", EnvPalette?.Name, ImGuiComboFlags.HeightLarge))
+           
+            if (ImGui.BeginCombo("RomFS Palette list", EnvPalette?.Name, ImGuiComboFlags.HeightLarge))
             {
                 var dir = Path.Combine(UserSettings.GetRomFSPath(), "Gyml", "Gfx", "EnvPaletteParam");
                 foreach (var file in Directory.GetFiles(dir))
@@ -464,9 +461,11 @@ namespace Fushigi.ui.widgets
                     {
                         AreaResourceManager.ActiveArea.TransitionEnvPalette(EnvPalette?.Name, name);
                         EnvPalette.Load(name);
-                        //EnvPalette.Load(name);
-                        //this.Update();
-                        AreaParam.EnvPaletteSetting.InitPaletteBaseName = name;
+
+                        if (selectedList == null)
+                            AreaParam.EnvPaletteSetting.InitPaletteBaseName = name;
+                        else
+                            selectedList[selectedIndex] = name;
                     }
                     if (select)
                         ImGui.SetItemDefaultFocus();
