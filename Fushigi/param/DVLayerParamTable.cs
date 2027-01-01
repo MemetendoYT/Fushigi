@@ -30,8 +30,15 @@ namespace Fushigi.param
             name = name.Split('.')[0];
 
             var file = FileUtil.FindContentPath(Path.Combine("Layer", "DVLayerParamTable", $"{name}.game__actor__DVLayerParamTable.bgyml"));
+
+            var pack = RomFS.GetOrLoadBootUpPack().OpenFile($"Layer/DVLayerParamTable/{name}.game__actor__DVLayerParamTable.bgyml");
+
             if (File.Exists(file))
                 Load(new MemoryStream(File.ReadAllBytes(file)));
+            else if (pack != null)
+                Load(new MemoryStream(pack));
+            else
+                LoadDefault();
         }
 
         public void Load(MemoryStream stream)

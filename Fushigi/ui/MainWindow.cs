@@ -961,7 +961,7 @@ namespace Fushigi.ui
                             return;
                     }
 
-                    closeCourse(cs);
+                    mGLTaskScheduler.Schedule(gl => closeCourse(cs));
                 });
             }
 

@@ -105,7 +105,7 @@ namespace Fushigi.course.distance_view
 
                 LayerMatrices[layer] = Matrix4x4.CreateTranslation(
                     distance.X * follow.X * scrollRate.X,
-                    distance.Y * follow.Y * scrollRate.Y,
+                    (distance.Y + MathF.Min(distance.Y, 15.5f) * 0.16f) * follow.Y,
                     0);
             }
         }

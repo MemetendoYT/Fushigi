@@ -110,7 +110,7 @@ namespace Fushigi.ui.widgets
         public KeyboardModifier modifiers;
         private Vector2 screenMin;
         private Vector2 screenMax;
-        private ICommittable deleteBatchAction;
+        public ICommittable deleteBatchAction;
         private int deletionCount;
         public bool GameCamera = false;
         public Task<(object? picked, KeyboardModifier modifiers)> PickObject(string tooltipMessage,
@@ -528,7 +528,7 @@ namespace Fushigi.ui.widgets
                 ImGui.SetTooltip($"Rail Point {childIndex} from Rail {railIndex}");
             }
 
-            if (ImGui.IsKeyPressed(ImGuiKey.Z) && modifiers == KeyboardModifier.CtrlCmd)
+            if (ImGui.IsKeyPressed(ImGuiKey.Z) && modifiers == KeyboardModifier.CtrlCmd && !ImGui.GetIO().WantTextInput)
             {
                 mEditContext.Undo();
 
@@ -732,7 +732,8 @@ namespace Fushigi.ui.widgets
                         RenderActor(actor, actor.mActorPack.ModelInfoRef);
                         RenderActor(actor, actor.mActorPack.DrawArrayModelInfoRef);
 
-                        if (actor.mPackName == "BackgroundAreaLocator" && actor.backgroundActor != null)
+                        if (actor.mPackName == "BackgroundAreaLocator" && actor.backgroundActor != null &&
+                            _courseScene.course.GetGlobalLinks().mLinks.Any(x => x.mSource == actor.mHash && x.mLinkName == "Reference"))
                         {
                             if(actor.backgroundActor.mPackName == "CameraArea")
                                 actor.backgroundCameraActor = actor.backgroundActor;
@@ -1704,6 +1705,8 @@ namespace Fushigi.ui.widgets
                     else
                         DeleteTransformables(0);
                 }
+
+                deleteContext = false;
             }
 
             if (mEditContext.IsSingleObjectSelected(out CourseRail.CourseRailPoint? point) &&

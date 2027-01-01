@@ -212,7 +212,7 @@ namespace Fushigi.Byml.Serializer
                 var value = properties[i].GetValue(section);
 
                 if (byamlAttribute != null)
-                    value = byamlAttribute.DefaultValue;
+                    value ??= byamlAttribute.DefaultValue;
 
                 //Set custom keys as property name if used
                 string name = byamlAttribute != null && byamlAttribute.Key != null ? byamlAttribute.Key : properties[i].Name;

@@ -41,7 +41,7 @@ namespace Fushigi.ui
                 }
                 else if (pageNumb == 2)
                 {
-                    ImGui.Text("(Will add more options here)");
+                    ImGui.Text("(Will add more options here) Hit Next to Continue");
                 }
 
                 float buttonHeight = ImGui.GetFrameHeight();

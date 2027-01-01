@@ -101,6 +101,8 @@ namespace Fushigi.ui.SceneObjects.bgunit
                 float tClamped = Math.Clamp(t, 0f, 1f);
                 var closest = pointA + seg * tClamped;
                 float distance = Vector3.Distance(pos, closest);
+                distance += 0.001f * (Vector3.Distance(pos, pointA) + Vector3.Distance(pos, pointB) - MathF.Sqrt(segLenSq));
+
                 if (distance <= min.distance)
                     min = (distance, i + 1);
             }

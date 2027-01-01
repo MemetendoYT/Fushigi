@@ -1498,9 +1498,10 @@ namespace Fushigi.ui.widgets
                 var actors = ctx.GetSelectedObjects<CourseActor>().ToList();
 
                 if (actors.Count > 0)
-                    _ = DeleteObjectsWithWarningPrompt(actors,
-                        ctx, "Delete actors");
-
+                {
+                    activeViewport.deleteBatchAction = ctx.BeginBatchAction();
+                    _ = DeleteObjectsWithWarningPrompt(actors, ctx, "Delete actors");
+                }
             }
 
             ImGui.SameLine();
@@ -3827,9 +3828,11 @@ namespace Fushigi.ui.widgets
                     ("As link source for", srcMsgStrs),
                     ("As link destination for", dstMsgStrs));
 
-                    if (result == OperationWarningDialog.DialogResult.Cancel)            
+                    if (result == OperationWarningDialog.DialogResult.Cancel)
+                    {
+                        activeViewport.deleteBatchAction?.Commit("");
                         return;
-
+                    }
 
                 }
             }
